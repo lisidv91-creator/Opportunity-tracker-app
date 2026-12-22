@@ -1,7 +1,10 @@
 /* Opportunity Tracker — offline, installable, optional cross-device sync. */
 
-const STORE_KEY = 'opp-tracker-v2';
+const STORE_KEY = 'opp-tracker-v2';       // plaintext store (no PIN)
+const ENC_KEY   = 'opp-tracker-v2-enc';   // encrypted store (PIN set)
+const SEC_KEY   = 'opp-tracker-sec';       // PIN metadata (salt, iterations)
 const DAY = 86400000;
+let cryptoKey = null;                      // AES key in memory while unlocked
 
 const TYPES = {
   'job-nl': 'Jobs — Netherlands',
@@ -89,15 +92,23 @@ function seedItems(){
 }
 
 let state;
-function load(){
+function loadPlain(){
   try{
     const raw = JSON.parse(localStorage.getItem(STORE_KEY) || 'null');
     if(raw && Array.isArray(raw.items)) return raw;
   }catch(e){}
   return { v:2, items: seedItems(), updatedAt: Date.now() };
 }
+let saveChain = Promise.resolve();
 function save(){
-  try{ localStorage.setItem(STORE_KEY, JSON.stringify(state)); }catch(e){}
+  if(cryptoKey){
+    // encrypted-at-rest: serialise writes so they can't land out of order
+    saveChain = saveChain.then(async () => {
+      try{ const blob = await encryptState(cryptoKey, state); localStorage.setItem(ENC_KEY, JSON.stringify(blob)); }catch(e){}
+    });
+  }else{
+    try{ localStorage.setItem(STORE_KEY, JSON.stringify(state)); }catch(e){}
+  }
 }
 /* commit = a data change: timestamp it, save locally, push to the cloud if signed in. */
 function commit(){
@@ -303,9 +314,9 @@ function buildFilters(){
 }
 
 /* ---------- add / edit form ---------- */
-function openForm(existing){
+function openForm(existing, asNew){
   const o = existing || {id:'', name:'', type:'job-nl', loc:'', rtw:'ok', prio:'md', url:'', rolling:false, dates:[{k:'Deadline',d:'',est:0}], reqs:[], status:'Not started', notes:''};
-  const isNew=!existing;
+  const isNew = asNew || !existing;
   const ov=document.createElement('div');
   ov.className='overlay';
   ov.innerHTML=`
@@ -372,7 +383,7 @@ function openForm(existing){
       dates
     };
     if(isNew){
-      state.items.push({id:uid(), ...payload, reqs:reqs.map(t=>({t,done:false})), status:'Not started', notes:'', custom:true});
+      state.items.push({id:uid(), ...payload, reqs:reqs.map(t=>({t,done:false})), status:'Not started', notes:(o.notes||''), custom:true});
       toast('Added');
     }else{
       const existingReqs=o.reqs||[];
@@ -397,6 +408,47 @@ function reqRow(t){
     <input class="r-t" type="text" placeholder="Requirement" value="${esc(t)}">
     <button class="btn sm ghost" type="button" data-rdrop>×</button>
   </div>`;
+}
+
+/* ---------- add from a link ---------- */
+function titleCase(s){ return (s||'').replace(/[-_]+/g,' ').replace(/\s+/g,' ').trim().replace(/\b\w/g,c=>c.toUpperCase()); }
+function guessFromUrl(u){
+  try{
+    const p=new URL(u);
+    const labels=p.hostname.replace(/^www\./,'').split('.');
+    const host=labels.length>=2 ? labels[labels.length-2] : labels[0];
+    const segs=p.pathname.split('/').filter(Boolean).reverse();
+    let slug=segs.find(s=>/[a-z]/i.test(s) && !/^\d+$/.test(s)) || '';
+    slug=slug.replace(/\.(html?|php|aspx)$/i,'');
+    const name=titleCase(slug);
+    return name ? (name+' — '+titleCase(host)) : titleCase(host);
+  }catch(e){ return ''; }
+}
+function openFromLink(){
+  const ov=document.createElement('div'); ov.className='overlay';
+  ov.innerHTML=`<div class="modal" role="dialog" aria-modal="true">
+    <h3>Add from a link</h3>
+    <p class="hint">Paste a job or scholarship page link and I'll start a card from it. You then fill in the dates and requirements.</p>
+    <div class="field"><label>Page link</label><input type="url" id="lk-url" placeholder="https://…" inputmode="url"></div>
+    <div id="lk-msg" class="hint"></div>
+    <div class="modalactions"><button class="btn ghost" id="lk-cancel" type="button">Cancel</button><button class="btn primary" id="lk-go" type="button">Continue</button></div>
+  </div>`;
+  document.body.appendChild(ov);
+  const close=()=>ov.remove();
+  ov.addEventListener('click', e=>{ if(e.target===ov) close(); });
+  ov.querySelector('#lk-cancel').onclick=close;
+  ov.querySelector('#lk-go').onclick=async()=>{
+    const url=ov.querySelector('#lk-url').value.trim();
+    const msg=ov.querySelector('#lk-msg');
+    if(!safeUrl(url)){ msg.textContent='Please paste a valid http(s) link.'; return; }
+    let meta=null;
+    const go=ov.querySelector('#lk-go');
+    if(window.Sync && Sync.fetchMeta){ go.disabled=true; msg.textContent='Reading the page…'; try{ meta=await Sync.fetchMeta(url); }catch(e){} }
+    const prefill={ id:'', name:(meta&&meta.title)||guessFromUrl(url), type:'job-nl', loc:'', rtw:'ok', prio:'md', url:url, rolling:false,
+      dates:[{k:'Deadline',d:'',est:0}], reqs:[], status:'Not started', notes:(meta&&meta.description)||'' };
+    close();
+    openForm(prefill, true);
+  };
 }
 
 /* ---------- backup / restore ---------- */
@@ -491,40 +543,192 @@ function openSync(){
   const so=ov.querySelector('#s-signout'); if(so) so.onclick=async()=>{ await Sync.signOut(); close(); toast('Signed out'); };
 }
 
-/* ---------- boot ---------- */
-state=load();
-buildFilters();
-render();
+/* ---------- PIN lock (encrypts your data at rest) ---------- */
+function cryptoReady(){ return !!(window.crypto && crypto.subtle); }
+function hasPin(){ try{ const m=JSON.parse(localStorage.getItem(SEC_KEY)||'null'); return !!(m&&m.enabled); }catch(e){ return false; } }
+function secMeta(){ try{ return JSON.parse(localStorage.getItem(SEC_KEY)||'null'); }catch(e){ return null; } }
+function b64(buf){ let s=''; const a=new Uint8Array(buf); for(let i=0;i<a.length;i++) s+=String.fromCharCode(a[i]); return btoa(s); }
+function unb64(s){ return Uint8Array.from(atob(s), c=>c.charCodeAt(0)); }
+async function deriveKey(pin, saltB64, iter){
+  const base=await crypto.subtle.importKey('raw', new TextEncoder().encode(pin), 'PBKDF2', false, ['deriveKey']);
+  return crypto.subtle.deriveKey({name:'PBKDF2', salt:unb64(saltB64), iterations:iter, hash:'SHA-256'},
+    base, {name:'AES-GCM', length:256}, false, ['encrypt','decrypt']);
+}
+async function encryptState(key, obj){
+  const iv=crypto.getRandomValues(new Uint8Array(12));
+  const ct=await crypto.subtle.encrypt({name:'AES-GCM', iv}, key, new TextEncoder().encode(JSON.stringify(obj)));
+  return {iv:b64(iv), ct:b64(ct)};
+}
+async function decryptBlob(key, blob){
+  const pt=await crypto.subtle.decrypt({name:'AES-GCM', iv:unb64(blob.iv)}, key, unb64(blob.ct));
+  return JSON.parse(new TextDecoder().decode(pt));
+}
+async function setPin(pin){
+  const salt=crypto.getRandomValues(new Uint8Array(16));
+  const iter=150000;
+  const key=await deriveKey(pin, b64(salt), iter);
+  cryptoKey=key;
+  const blob=await encryptState(key, state);
+  localStorage.setItem(ENC_KEY, JSON.stringify(blob));
+  localStorage.setItem(SEC_KEY, JSON.stringify({enabled:true, salt:b64(salt), iter}));
+  localStorage.removeItem(STORE_KEY);
+}
+function removePin(){
+  cryptoKey=null;
+  localStorage.removeItem(SEC_KEY);
+  localStorage.removeItem(ENC_KEY);
+  try{ localStorage.setItem(STORE_KEY, JSON.stringify(state)); }catch(e){}
+}
+async function tryUnlock(pin){
+  const m=secMeta(); if(!m) return false;
+  try{
+    const key=await deriveKey(pin, m.salt, m.iter);
+    const raw=localStorage.getItem(ENC_KEY);
+    if(!raw){ cryptoKey=key; state=loadPlain(); return true; }
+    const data=await decryptBlob(key, JSON.parse(raw));
+    if(!data || !Array.isArray(data.items)) return false;
+    cryptoKey=key; state=data; return true;
+  }catch(e){ return false; }
+}
 
-document.getElementById('sort').addEventListener('change', e=>{ sortMode=e.target.value; render(); });
-document.getElementById('search').addEventListener('input', e=>{ query=e.target.value; render(); });
-document.getElementById('addBtn').addEventListener('click', ()=>openForm(null));
-document.getElementById('exportBtn').addEventListener('click', exportData);
-document.getElementById('resetBtn').addEventListener('click', resetSeed);
-document.getElementById('importInput').addEventListener('change', e=>{ if(e.target.files[0]) importData(e.target.files[0]); e.target.value=''; });
-document.getElementById('syncBtn').addEventListener('click', openSync);
-
-/* install prompt (Android / desktop Chrome) */
-let deferredPrompt=null;
-window.addEventListener('beforeinstallprompt', e=>{
-  e.preventDefault(); deferredPrompt=e;
-  const b=document.getElementById('installBtn');
-  if(b){ b.hidden=false; b.onclick=async()=>{ b.hidden=true; deferredPrompt.prompt(); deferredPrompt=null; }; }
-});
-window.addEventListener('appinstalled', ()=>{ const b=document.getElementById('installBtn'); if(b) b.hidden=true; });
-
-/* sync init */
-if(window.Sync){
-  Sync.init({
-    getState: ()=>state,
-    onState: (remote)=>{ if(remote&&Array.isArray(remote.items)){ state=remote; save(); buildFilters(); render(); toast('Synced'); } },
-    onStatus: (st,email)=>updateSyncBtn(st,email)
+/* PIN keypad dialog -> resolves {pin} | {cancel} | {forgot} */
+function askPin(title, subtitle, opts){
+  opts=opts||{};
+  return new Promise(resolve=>{
+    const ov=document.createElement('div'); ov.className='overlay lockscreen';
+    ov.innerHTML=`<div class="lockbox">
+      <img class="lockicon" src="icons/icon-192.png" alt="" width="54" height="54">
+      <h3>${esc(title)}</h3>
+      <p class="hint lk-sub">${esc(subtitle||'')}</p>
+      <div class="dots"></div>
+      <div class="keypad">
+        ${[1,2,3,4,5,6,7,8,9].map(n=>`<button class="key" data-k="${n}" type="button">${n}</button>`).join('')}
+        <button class="key ${opts.allowCancel?'':'blank'}" data-act="cancel" type="button">${opts.allowCancel?'Cancel':''}</button>
+        <button class="key" data-k="0" type="button">0</button>
+        <button class="key" data-act="back" type="button">⌫</button>
+      </div>
+      <button class="btn primary lk-ok" data-act="ok" type="button" disabled>OK</button>
+      ${opts.allowForgot?'<button class="forgot" data-act="forgot" type="button">Forgot PIN?</button>':''}
+    </div>`;
+    document.body.appendChild(ov);
+    let pin='';
+    const dots=ov.querySelector('.dots'), ok=ov.querySelector('.lk-ok');
+    function upd(){
+      const len=Math.max(pin.length,4);
+      dots.innerHTML=Array.from({length:len}).map((_,i)=>`<span class="dot ${i<pin.length?'on':''}"></span>`).join('');
+      ok.disabled=pin.length<4;
+    }
+    upd();
+    ov.addEventListener('click', e=>{
+      const k=e.target.dataset?e.target.dataset.k:undefined, act=e.target.dataset?e.target.dataset.act:undefined;
+      if(k!==undefined){ if(pin.length<8){ pin+=k; upd(); } }
+      else if(act==='back'){ pin=pin.slice(0,-1); upd(); }
+      else if(act==='ok'){ if(pin.length>=4){ ov.remove(); resolve({pin}); } }
+      else if(act==='cancel'){ ov.remove(); resolve({cancel:true}); }
+      else if(act==='forgot'){ ov.remove(); resolve({forgot:true}); }
+    });
   });
-  // pull fresh data when returning to the app
-  document.addEventListener('visibilitychange', ()=>{ if(!document.hidden && window.Sync) Sync.pull(); });
+}
+async function gateUnlock(){
+  let sub='Unlock your tracker';
+  while(true){
+    const r=await askPin('Enter PIN', sub, {allowForgot:true});
+    if(r.forgot){
+      if(confirm('Reset the app and clear the PIN?\n\nIf you have NOT set up sync, the data saved on this device will be lost. If sync is on, it comes back when you sign in again.')){
+        localStorage.removeItem(SEC_KEY); localStorage.removeItem(ENC_KEY); localStorage.removeItem(STORE_KEY);
+        location.reload(); return false;
+      }
+      continue;
+    }
+    if(await tryUnlock(r.pin)) return true;
+    sub='Wrong PIN — try again';
+  }
+}
+async function doSetPin(){
+  if(!cryptoReady()){ alert('The PIN lock needs a secure (https) page. Open the app from your GitHub Pages link and try again.'); return; }
+  const a=await askPin('Set a PIN','Choose 4–8 digits',{allowCancel:true});
+  if(a.cancel) return;
+  const b=await askPin('Confirm PIN','Enter the same digits again',{allowCancel:true});
+  if(b.cancel) return;
+  if(a.pin!==b.pin){ alert('Those PINs did not match. Please try again.'); return; }
+  await setPin(a.pin); toast('PIN lock on');
+}
+function lockNow(){
+  if(!hasPin()) return;
+  cryptoKey=null;
+  gateUnlock().then(ok=>{ if(ok){ buildFilters(); render(); } });
+}
+function openPinSettings(){
+  const on=hasPin();
+  const ov=document.createElement('div'); ov.className='overlay';
+  const body = on
+    ? `<p class="hint">A PIN lock is on. Your saved data is encrypted on this device and needs the PIN to open.</p>
+       <div class="modalactions" style="justify-content:flex-start">
+         <button class="btn" id="p-lock" type="button">Lock now</button>
+         <button class="btn" id="p-change" type="button">Change PIN</button>
+         <button class="btn danger" id="p-remove" type="button">Remove PIN</button>
+       </div>
+       <div class="modalactions"><button class="btn ghost" id="p-close" type="button">Close</button></div>`
+    : `<p class="hint">Add a PIN so the app asks for it on open. Your saved data is then encrypted on this device — without the PIN it can't be read.</p>
+       <div class="modalactions"><button class="btn ghost" id="p-close" type="button">Close</button><button class="btn primary" id="p-set" type="button">Set a PIN</button></div>`;
+  ov.innerHTML=`<div class="modal" role="dialog" aria-modal="true"><h3>PIN lock</h3>${body}</div>`;
+  document.body.appendChild(ov);
+  const close=()=>ov.remove();
+  ov.addEventListener('click', e=>{ if(e.target===ov) close(); });
+  const g=id=>ov.querySelector(id);
+  if(g('#p-close')) g('#p-close').onclick=close;
+  if(g('#p-set')) g('#p-set').onclick=()=>{ close(); doSetPin(); };
+  if(g('#p-lock')) g('#p-lock').onclick=()=>{ close(); lockNow(); };
+  if(g('#p-change')) g('#p-change').onclick=()=>{ close(); doSetPin(); };
+  if(g('#p-remove')) g('#p-remove').onclick=()=>{ if(confirm('Remove the PIN lock? Data will no longer be encrypted on this device.')){ removePin(); close(); toast('PIN removed'); } };
 }
 
-/* service worker */
-if('serviceWorker' in navigator){
-  window.addEventListener('load', ()=>{ navigator.serviceWorker.register('./sw.js').catch(()=>{}); });
+/* ---------- boot ---------- */
+function initApp(){
+  buildFilters();
+  render();
+
+  document.getElementById('sort').addEventListener('change', e=>{ sortMode=e.target.value; render(); });
+  document.getElementById('search').addEventListener('input', e=>{ query=e.target.value; render(); });
+  document.getElementById('addBtn').addEventListener('click', ()=>openForm(null));
+  document.getElementById('exportBtn').addEventListener('click', exportData);
+  document.getElementById('resetBtn').addEventListener('click', resetSeed);
+  document.getElementById('importInput').addEventListener('change', e=>{ if(e.target.files[0]) importData(e.target.files[0]); e.target.value=''; });
+  document.getElementById('syncBtn').addEventListener('click', openSync);
+  const pinBtn=document.getElementById('pinBtn'); if(pinBtn) pinBtn.addEventListener('click', openPinSettings);
+  const linkBtn=document.getElementById('linkBtn'); if(linkBtn) linkBtn.addEventListener('click', openFromLink);
+
+  /* install prompt (Android / desktop Chrome) */
+  let deferredPrompt=null;
+  window.addEventListener('beforeinstallprompt', e=>{
+    e.preventDefault(); deferredPrompt=e;
+    const b=document.getElementById('installBtn');
+    if(b){ b.hidden=false; b.onclick=async()=>{ b.hidden=true; deferredPrompt.prompt(); deferredPrompt=null; }; }
+  });
+  window.addEventListener('appinstalled', ()=>{ const b=document.getElementById('installBtn'); if(b) b.hidden=true; });
+
+  /* sync init */
+  if(window.Sync){
+    Sync.init({
+      getState: ()=>state,
+      onState: (remote)=>{ if(remote&&Array.isArray(remote.items)){ state=remote; save(); buildFilters(); render(); toast('Synced'); } },
+      onStatus: (st,email)=>updateSyncBtn(st,email)
+    });
+    document.addEventListener('visibilitychange', ()=>{ if(!document.hidden && window.Sync) Sync.pull(); });
+  }
+
+  /* service worker */
+  if('serviceWorker' in navigator){
+    window.addEventListener('load', ()=>{ navigator.serviceWorker.register('./sw.js').catch(()=>{}); });
+  }
 }
+
+(async function boot(){
+  if(hasPin() && cryptoReady()){
+    const ok=await gateUnlock();
+    if(!ok) return; // reloading
+  }else{
+    state=loadPlain();
+  }
+  initApp();
+})();

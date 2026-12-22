@@ -9,8 +9,10 @@ Open the published URL (see below). On your phone, use your browser's **Add to H
 - **+ Add** — create your own opportunity (dates, requirements, link).
 - Tick requirements to fill the progress bar; set a status; write notes.
 - **Edit / Delete** on each card (Delete asks to confirm).
+- **+ From link** (under the sort bar) — paste a job/scholarship page link to start a card from it.
 - Search, filter by category, and sort by next date, priority or progress.
 - **Sync** (top right) — sign in with your email to keep every device in step.
+- **PIN lock** (bottom) — optional; encrypts your saved data on the device and asks for the PIN on open.
 - **Back up / Restore** (bottom) — a manual JSON copy, handy before big changes.
 
 ## 1. Publish it for free (GitHub Pages)
@@ -43,6 +45,16 @@ Without this, the app still works — data just stays on each device. To sync ph
 4. **Settings → Authentication → URL Configuration**: add your Pages URL (step 1) to **Redirect URLs** so the sign-in link returns to the app.
 5. Open the app → **Sync** → enter your email → tap the link it sends. Do this once on your phone and once on your PC, both with the same email. Done — they stay in step.
 
+## 3. (Optional) Auto-read page titles for "Add from link"
+
+A page in the browser can't read another website's content (browsers block cross-site reads), so by default **+ From link** fills the link and guesses a name from the URL — you complete the rest. To have it read the real page title/description, deploy the included function to your Supabase project:
+
+1. Install the Supabase CLI and sign in (see supabase.com/docs/guides/cli).
+2. From this folder: `supabase link --project-ref <your-ref>` then `supabase functions deploy fetch-meta`.
+3. Keep JWT verification on (the default) so only you (signed in) can use it.
+
+The function is in `supabase/functions/fetch-meta/`. It reads the page's `<title>` and meta description only; dates and requirements are too site-specific to read reliably, so you still add those yourself.
+
 ## Install on your phone
 
 - iPhone: open the URL in Safari → Share → **Add to Home Screen**.
@@ -68,6 +80,7 @@ Limits worth knowing: data on each device is stored unencrypted in the browser, 
 - `config.js` — your Supabase URL + anon key (empty by default)
 - `sync.js` — cross-device sync
 - `vendor/supabase.js` — the Supabase client library (self-hosted, not from a CDN)
+- `supabase/functions/fetch-meta/` — optional page-title reader for "Add from link"
 - `manifest.webmanifest` — makes it installable
 - `sw.js` — service worker for offline use
 - `icons/` — app icons

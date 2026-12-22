@@ -219,7 +219,7 @@ function render(){
     }
     const rtw=RTW[o.rtw]||['',''];
     const card=document.createElement('div');
-    card.className='card';
+    card.className='card type-'+o.type;
     card.innerHTML=`
       <h2>${safeUrl(o.url)?`<a href="${esc(safeUrl(o.url))}" target="_blank" rel="noopener noreferrer">${esc(o.name)}</a>`:esc(o.name)}</h2>
       <div class="badges">

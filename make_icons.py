@@ -1,7 +1,8 @@
 import cairocffi as cairo
 import math, os
 
-NAVY = (0x1b/255, 0x36/255, 0x5f/255)
+G1 = (0x5a/255, 0x6c/255, 0xf5/255)   # indigo
+G2 = (0x8b/255, 0x5c/255, 0xf6/255)   # violet
 WHITE = (1, 1, 1)
 
 def rounded_rect(ctx, x, y, w, h, r):
@@ -16,16 +17,17 @@ def draw(size, maskable=False, transparent_bg=False):
     surf = cairo.ImageSurface(cairo.FORMAT_ARGB32, size, size)
     ctx = cairo.Context(surf)
     s = size
-    # background
+    # background: diagonal indigo -> violet gradient
+    grad = cairo.LinearGradient(0, 0, s, s)
+    grad.add_color_stop_rgb(0, *G1)
+    grad.add_color_stop_rgb(1, *G2)
     if not transparent_bg:
+        ctx.set_source(grad)
         if maskable:
-            ctx.set_source_rgb(*NAVY)
             ctx.rectangle(0, 0, s, s)
-            ctx.fill()
         else:
-            ctx.set_source_rgb(*NAVY)
             rounded_rect(ctx, 0, 0, s, s, s*0.22)
-            ctx.fill()
+        ctx.fill()
     inset = s*0.30 if maskable else s*0.20  # safe area for maskable
     cx, cy = s/2, s/2
     R = (s/2 - inset)

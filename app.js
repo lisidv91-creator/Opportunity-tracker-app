@@ -83,30 +83,60 @@ function uid(){ return 'o' + Date.now().toString(36) + Math.random().toString(36
 
 /* Extra detail for the seeded opportunities — only facts established in research, nothing invented. */
 const SEED_DETAILS={
-  transavia:{about:'Commercial / data analyst role at Transavia, based at Schiphol.',
-    eligibility:['Right to work in the Netherlands (your Zoekjaar covers it)'],
-    tips:['Lead with revenue/pricing analysis examples','SQL + Power BI is the main skill gap to close']},
-  klmba:{about:'Analyst role within KLM at Schiphol.',
-    eligibility:['Right to work in the Netherlands'],
-    tips:['Make sure the posting is a direct role, not the ≤2-year traineeship (that needs indefinite NL rights)']},
-  smbc:{about:'Graduate programme at an aircraft lessor in Dublin.',
-    eligibility:["Bachelor's 2:1 or above",'No visa sponsorship — needs existing Irish/EU work rights'],
-    tips:['Confirm eligibility by email before investing time','Practise the online assessments — that was last year’s blocker']},
-  rsm:{about:'Fully funded PhD (CAO-NU salary) on business ethics, responsibility & sustainability — your closest topical fit.',
-    eligibility:['MSc in business/economics/related','English proof — UK MSc exemption applies'],
-    tips:['The 2-page research statement is the decisive document','Use the GMAT/GRE equivalence route — don’t pay for the GMAT on spec']},
-  santanna:{about:'Funded PhD in Management (Sustainability area); scholarship ~€19,740/yr plus a housing allowance; starts October.',
-    eligibility:["Master's degree + transcript",'No GMAT required'],
-    tips:['The research project is what they judge — build it around your greenwashing / consumer-trust dissertation','Optional reference letters strengthen the application']},
-  carolina:{about:"Fundación Carolina scholarship for a master's in Spain; Cuban graduates are eligible.",
-    eligibility:["Bachelor's + transcript",'Choose a master from the Carolina catalogue'],
-    tips:['Prepare the Nota Media Equivalente (NME) early — it’s a common disqualifier','Tie the motivation essay to the SDGs']},
-  mfleet:{about:'Erasmus Mundus master in transport & sustainability across several European campuses.',
-    eligibility:["Bachelor's + transcript",'English proof (UK degree taught in English)'],
-    tips:['Submit as soon as the portal opens on 6 Jan','Use a Europass CV']},
-  spain:{about:'Pricing / revenue roles across IAG group airlines (British Airways, Vueling, IAG Cargo) in Spain.',
-    eligibility:['Usually requires work sponsorship for a non-EU national — confirm per employer'],
-    tips:['Apply in Spanish and English','Your native Spanish is a real advantage here']}
+  transavia:{about:'Commercial / data / pricing analyst roles at Transavia (Schiphol), posted individually on the Recruitee portal — roles rotate, so set a job alert.',
+    eligibility:['HBO/WO degree','SQL and Power BI (or similar BI tooling) are hard must-haves','Fluent English (Dutch a plus)','Right to work in NL (your Zoekjaar covers it) — confirm no sponsorship needed'],
+    tips:['Build a small shareable dashboard (SQL + Power BI) — that’s the main gap','Lead with revenue/pricing analysis examples','Frame your ECASA KPI work in analyst language','Expect ~2 interviews plus aviation security screening']},
+  klmba:{about:'KLM posts many Business Analyst roles (Commercial, Finance/EPM, IT) on careers.klm.com, each with its own ID and closing date — separate from the Management Traineeship.',
+    eligibility:['Target “Business Analyst / Commercial” titles (IT BA roles skew to JIRA/Confluence/SQL)','English required, Dutch a plus','Direct roles: right to work in NL — confirm no sponsorship needed'],
+    tips:['Avoid the Management Traineeship — it needs C2 English and the right to work in NL indefinitely, which your time-limited Zoekjaar likely doesn’t meet','Translate ECASA process/KPI work into BA language (requirements, stakeholders)','Expect 2 interviews plus a security check']},
+  to70:{about:'Aviation consultancy in The Hague (Homerun portal); core work is environmental modelling (noise & emissions).',
+    eligibility:['English-only roles tend to be environmental/senior','Junior/graduate roles usually require Dutch + English','Right to work in NL'],
+    tips:['Your realistic route is their “NL open application” — pitch the sustainability / greenwashing–consumer-trust angle from your dissertation','Dutch is a barrier for junior roles, so lead with the consulting/sustainability fit']},
+  skynrg:{about:'Amsterdam SAF company; “Commercial Analyst, Deal Team” is finance/deal-oriented. Strongest thematic fit for your dissertation.',
+    eligibility:['Master’s plus comfort with financial modelling (and PowerPoint) — not SQL/Power BI','English is the working language','Right to work in NL'],
+    tips:['Low vacancy volume — apply fast when a fit appears','Lead with the SAF/sustainability mission and your greenwashing / consumer-trust research']},
+  smbc:{about:'Graduate programme at an aircraft lessor in Dublin; 18-month fixed-term role at the Dublin HQ. Applications close 4 Jan 2027.',
+    eligibility:['2:1 (or equivalent) in any discipline; degree completed recently or by summer 2027','NO visa sponsorship — you must already hold the legal right to work in Ireland (your Dutch permit does not cover Ireland)'],
+    tips:['Resolve the Irish work-rights question first — email SMBC HR before investing time','The stage you failed is the numerical + verbal reasoning test — drill timed practice','Also prepare for an e-tray/inbox simulation and a group budget-allocation exercise','Use quantified “initiative beyond studies” examples (70+ staff, 99.73% KPI)']},
+  spain:{about:'Pricing / revenue roles across the IAG group (British Airways, Vueling, IAG Cargo) in Madrid / Barcelona.',
+    eligibility:['Usually needs work sponsorship for a non-EU national — confirm per employer','Pricing/revenue experience; CV in Spanish and English'],
+    tips:['Your native Spanish is a real advantage here','Lead with revenue-management / pricing framing from your MSc']},
+  rsm:{about:'Fully funded 4-year salaried PhD (CAO-NU) on business ethics, responsibility & sustainability — your closest topical fit. Deadline 15 Jan 2027 (ref 5985).',
+    eligibility:['Master’s in business/management/economics/sociology/psychology or related','Qualitative/interview methods are explicitly welcomed','GMAT/GRE expected by ERIM (~85th pct) OR compensating “evidence of excellence” — the main hurdle','English: IELTS 7.5 unless BOTH bachelor and master were English-taught (your Cuban bachelor may not qualify — confirm)'],
+    tips:['If you have no GMAT, lead on the “evidence of excellence” route (Chevening, Distinction dissertation)','Research statement ≤2 pages — make the greenwashing / consumer-trust question sharp','Name potential supervisors; prepare a Statement of Purpose + 2 references']},
+  eui:{about:'EUI Florence PhD in Political & Social Sciences; residential, starts 1 Sep 2027. Best funding path for a Cuban national, but the weakest topical fit. Deadline 15 Jan 2027, 14:00 CET.',
+    eligibility:['Master’s in a relevant discipline','No GMAT/GRE for the SPS department','English exemption is easy (your English-taught UK MSc qualifies)','Cuba is on EUI’s eligible-countries list — confirm Hannah Arendt applicability with applyRES@eui.eu'],
+    tips:['Reframe greenwashing as political economy / governance of corporate sustainability','Research proposal ≤2,500 words; name 3 potential supervisors','Tick the Hannah Arendt fellowship (~€1,685/mo plus allowances)']},
+  bocconi:{about:'Bocconi Milan PhD in Business Administration & Management; 9 places, ~€27,000/yr, starts 1 Sep 2027. Quant-heavy — the hardest fit. Closes 18 Jan 2027.',
+    eligibility:['Prefers economics/statistics/engineering/STEM backgrounds (required for the TEF fellowship)','GMAT/GRE optional (max 15/100 pts); minimum 60/100 to be eligible','Statement of Purpose mandatory; up to 3 references optional'],
+    tips:['Only pursue this if you want a quantitative programme — be honest about the fit','Put your effort into the CV/records (50 pts) and the Statement of Purpose (35 pts)','Check the English requirement on Bocconi’s “Preparing to Apply” page']},
+  santanna:{about:'Funded 3-year PhD in Management (Sustainability stream), English-taught, starts 1 Oct. ~€19,740/yr plus ~€2,200 housing; 6 positions (1 reserved for a foreign qualification). 2027-28 call expected ~April, closing ~mid-May.',
+    eligibility:['Master’s degree (foreign MSc recognised)','No GMAT and no English certificate (English tested orally at interview)','No nationality bar'],
+    tips:['The research project is 40% of the score and the gatekeeper — build it around airline greenwashing & stakeholder trust','Include a concrete 3-year plan and propose empirical data collection','Use the stream’s vocabulary: governance of sustainable transitions, sustainability management','Optional reference letters help']},
+  luiss:{about:'LUISS Rome PhD in Management; ~11 funded places including 1 reserved for international candidates. Themes include sustainability, consumer behaviour and corporate misconduct. Deadline ~13 Mar, starts Oct.',
+    eligibility:['Master’s + transcript','Research proposal; no GMAT','Non-EU degree needs a CIMEA statement of comparability','English'],
+    tips:['You likely qualify for the reserved international place (foreign degree, under 6 months in Italy)','Start the CIMEA statement early — it takes time','Frame the proposal around sustainability / consumer trust']},
+  trento:{about:'Trento + Bolzano Joint PhD in Management; 8 funded places, ~€18,345/yr. Explicit sustainability/ESG strand. Deadline ~14 May, starts 1 Nov.',
+    eligibility:['Master’s','Research proposal with a strict 2-page limit','A C1 English certificate can skip the interview language test'],
+    tips:['Keep the proposal to 2 pages — they enforce it','Lead with the sustainability/ESG strand']},
+  bologna:{about:'Bologna offers a PhD in Management (English, ~€1,350 net/mo, deadline ~30 Mar) and a Public Governance (GoMaP) PhD (English + Italian, two rounds).',
+    eligibility:['Master’s','Research proposal','Confirm position counts and documents on the programme sub-site + bando PDF'],
+    tips:['Pick the Management PhD (English-only) over the governance track, which needs Italian','The overview pages are thin — read the bando PDF for documents and themes']},
+  genoa:{about:'Genoa CIELI — Logistics & Transport, now a curriculum inside the PhD in Marine Sciences & Technologies. Thematically your strongest transport fit.',
+    eligibility:['WARNING: the latest cycle had only 2 places with NO scholarships (one reserved for a company employee) — not a realistic funded route unless the 2027-28 call restores a scholarship','Master’s (economics/management accepted)'],
+    tips:['Confirm a scholarship (borsa) is actually attached before applying — as it stands it is unfunded','Only worth it if funding returns or you have another income route']},
+  iuss:{about:'IUSS Pavia — National PhD in Sustainable Development & Climate Change; fully English, ~53 partner institutions. Your strongest funding bet: 36 scholarships, ~€19,021/yr. Summer deadline (~22 Aug).',
+    eligibility:['Master’s; no nationality limit; no reference letters required','Degree documents accepted in Spanish (eases your paperwork)','Pick a curriculum: Technology & Territory (sustainable mobility) or Human Society (greenwashing / consumer trust)'],
+    tips:['Best odds on funding — 36 scholarships','The summer deadline complements the spring management deadlines, so you can do both','Match your proposal to a named curriculum topic']},
+  mfleet:{about:'Erasmus Mundus Joint Master in transport & sustainability (campuses: Pau, Navarra, Porto, Frankfurt, Zagreb). The only full, fully-funded 2-year master here. Applications open 6 Jan 2027 for a Sept 2027 start.',
+    eligibility:['Bachelor’s + transcript; open to non-EU applicants','Must not have previously held an Erasmus Mundus (EMJM) scholarship — your UK MSc was not EMJM, so you are fine','English proof (UK degree in English)'],
+    tips:['Apply as soon as the portal opens on 6 Jan','Standard EMJM scholarship ~€1,400/mo for 24 months plus tuition and travel (confirm M-FLEET’s own figures)','Use a Europass CV; the per-nationality balance may help a Cuban applicant']},
+  carolina:{about:"Fundación Carolina partial master's scholarship in Spain; Cuban graduates are eligible on nationality grounds.",
+    eligibility:['CAVEAT: the standard rules require residence in a member country (for Cubans, in Cuba) when applying — you live in the NL, so confirm with FC whether you still qualify','Nota Media Equivalente (NME) is a hard gate — no NME means automatic rejection','Apply online (choose up to 5 programmes); finalists are interviewed'],
+    tips:['Confirm the residence rule with Fundación Carolina before investing effort','Request the NME from the Spanish Ministerio de Ciencia early','Tie the motivation essay to the SDGs','The call likely closes early March 2027']},
+  maeci:{about:'Italian Government (MAECI) grant — 6 or 9 months (€900/mo plus tuition exemption) for a master’s, PhD or research stay. Cuba is on the eligible-countries list.',
+    eligibility:['CAVEAT: 2026-27 age limits were master’s ≤28, PhD ≤30, research ≤40 — if you are over 28 the master’s line may be closed; the PhD/research lines suit you better anyway','Apply via the Study in Italy portal AND gain admission to the Italian programme','B2 English for English-taught courses (you are C1)'],
+    tips:['Target the PhD/research line, not the master’s','Verify the 2027-28 age limits','Deadline expected late March 2027']}
 };
 
 function seedItems(){
@@ -121,6 +151,23 @@ function seedItems(){
       status:'Not started', notes:'', custom:false
     };
   });
+}
+
+/* Fill research detail into existing saved items (only where empty — never overwrites your edits). */
+function enrichFromSeed(){
+  let changed=false;
+  for(const o of state.items){
+    const d=SEED_DETAILS[o.id]; if(!d) continue;
+    const emptyAbout=!o.about||!o.about.trim();
+    const emptyElig=!(o.eligibility&&o.eligibility.length);
+    const emptyTips=!(o.tips&&o.tips.length);
+    if(emptyAbout && emptyElig && emptyTips){
+      if(d.about){ o.about=d.about; changed=true; }
+      if(d.eligibility){ o.eligibility=d.eligibility.slice(); changed=true; }
+      if(d.tips){ o.tips=d.tips.slice(); changed=true; }
+    }
+  }
+  return changed;
 }
 
 let state;
@@ -997,6 +1044,7 @@ function renderCalendar(){
 /* ---------- boot ---------- */
 function initApp(){
   if(!Array.isArray(state.todos)) state.todos=[];
+  if(enrichFromSeed()) commit();
   buildFilters();
   setView('home');
 

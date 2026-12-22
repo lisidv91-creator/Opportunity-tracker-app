@@ -9,7 +9,7 @@ Open the published URL (see below). On your phone, use your browser's **Add to H
 - **+ Add** — create your own opportunity (dates, requirements, link).
 - Tick requirements to fill the progress bar; set a status; write notes.
 - **Edit / Delete** on each card (Delete asks to confirm).
-- **+ From link** (under the sort bar) — paste a job/scholarship page link to start a card from it.
+- **+ From link** (under the sort bar) — three ways to start a card: paste the page's text/HTML, upload a saved page, or paste just the link. The page methods also pull out the deadline (best-effort, labelled "verify") and work offline; a link alone only fills the link and guesses a name.
 - Search, filter by category, and sort by next date, priority or progress.
 - **Sync** (top right) — sign in with your email to keep every device in step.
 - **PIN lock** (bottom) — optional; encrypts your saved data on the device and asks for the PIN on open.

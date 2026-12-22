@@ -410,7 +410,7 @@ function reqRow(t){
   </div>`;
 }
 
-/* ---------- add from a link ---------- */
+/* ---------- add from a link, pasted page, or saved file ---------- */
 function titleCase(s){ return (s||'').replace(/[-_]+/g,' ').replace(/\s+/g,' ').trim().replace(/\b\w/g,c=>c.toUpperCase()); }
 function guessFromUrl(u){
   try{
@@ -424,30 +424,93 @@ function guessFromUrl(u){
     return name ? (name+' — '+titleCase(host)) : titleCase(host);
   }catch(e){ return ''; }
 }
+// month names: English + Spanish + Italian (enough for her targets)
+const MONTHS={jan:1,feb:2,mar:3,apr:4,may:5,jun:6,jul:7,aug:8,sep:9,oct:10,nov:11,dec:12,
+  january:1,february:2,march:3,april:4,june:6,july:7,august:8,september:9,october:10,november:11,december:12,
+  enero:1,febrero:2,marzo:3,abril:4,mayo:5,junio:6,julio:7,agosto:8,septiembre:9,setiembre:9,octubre:10,noviembre:11,diciembre:12,
+  gennaio:1,febbraio:2,marzo_it:3,aprile:4,maggio:5,giugno:6,luglio:7,agosto_it:8,settembre:9,ottobre:10,novembre:11,dicembre:12};
+function toISO(y,m,d){ if(y<2024||y>2031||m<1||m>12||d<1||d>31) return ''; return y+'-'+String(m).padStart(2,'0')+'-'+String(d).padStart(2,'0'); }
+function parseDateLoose(s){
+  s=s.trim().toLowerCase();
+  let m;
+  if(m=s.match(/(\d{4})-(\d{1,2})-(\d{1,2})/)) return toISO(+m[1],+m[2],+m[3]);
+  // 15 January 2027 / 15 de enero de 2027 / 15 gennaio 2027
+  if(m=s.match(/(\d{1,2})\s*(?:de\s+)?([a-zà-ú]+)\.?\s*(?:de\s+)?(\d{4})/)){ const mo=MONTHS[m[2]]; if(mo) return toISO(+m[3],mo,+m[1]); }
+  // January 15, 2027
+  if(m=s.match(/([a-zà-ú]+)\.?\s+(\d{1,2}),?\s+(\d{4})/)){ const mo=MONTHS[m[1]]; if(mo) return toISO(+m[3],mo,+m[2]); }
+  // 15/01/2027 or 15.01.2027 (day-first, European)
+  if(m=s.match(/(\d{1,2})[\/.](\d{1,2})[\/.](\d{4})/)) return toISO(+m[3],+m[2],+m[1]);
+  return '';
+}
+function extractDeadline(text){
+  const kw=/(application deadline|deadline|closing date|applications?\s+close|apply by|last date|closes on|scadenz\w*|termine|fecha l[ií]mite|fecha de cierre|plazo|bewerbungsschluss|frist)/ig;
+  let m;
+  while((m=kw.exec(text))){
+    const win=text.slice(m.index, m.index+90);
+    const dm=win.match(/(\d{4}-\d{1,2}-\d{1,2}|\d{1,2}\s*(?:de\s+)?[a-zà-ú]+\.?\s*(?:de\s+)?\d{4}|[a-zà-ú]+\.?\s+\d{1,2},?\s+\d{4}|\d{1,2}[\/.]\d{1,2}[\/.]\d{4})/i);
+    if(dm){ const iso=parseDateLoose(dm[0]); if(iso) return {iso, snippet:win.replace(/\s+/g,' ').trim()}; }
+  }
+  return null;
+}
+function parsePage(html, fallbackUrl){
+  let doc;
+  try{ doc=new DOMParser().parseFromString(html, 'text/html'); }catch(e){ doc=null; }
+  const meta=(n)=>{ if(!doc) return ''; const el=doc.querySelector(`meta[property="${n}"],meta[name="${n}"]`); return el?(el.getAttribute('content')||''):''; };
+  const title=((meta('og:title')|| (doc&&doc.querySelector('title')?doc.querySelector('title').textContent:'') )||'').trim();
+  const description=(meta('description')||meta('og:description')||'').trim();
+  let url=(meta('og:url')|| (doc&&doc.querySelector('link[rel=canonical]')?doc.querySelector('link[rel=canonical]').getAttribute('href'):'') ||fallbackUrl||'').trim();
+  const text=((doc&&doc.body)?doc.body.textContent:html).replace(/\s+/g,' ');
+  const dl=extractDeadline(text);
+  return { title, description, url:(safeUrl(url)||fallbackUrl||''), dateISO:dl?dl.iso:'', snippet:dl?dl.snippet:'' };
+}
+function prefillFrom(res, fallbackUrl){
+  const dates=[{k:'Deadline',d:'',est:0}];
+  if(res && res.dateISO) dates[0]={k:'Deadline (from page — verify)', d:res.dateISO, est:1};
+  const notes=[res&&res.description, (res&&res.snippet)?('Possible deadline found: '+res.snippet):''].filter(Boolean).join('\n');
+  return { id:'', name:(res&&res.title)||guessFromUrl((res&&res.url)||fallbackUrl||''), type:'job-nl', loc:'', rtw:'ok', prio:'md',
+    url:(res&&res.url)||fallbackUrl||'', rolling:false, dates, reqs:[], status:'Not started', notes };
+}
 function openFromLink(){
   const ov=document.createElement('div'); ov.className='overlay';
   ov.innerHTML=`<div class="modal" role="dialog" aria-modal="true">
-    <h3>Add from a link</h3>
-    <p class="hint">Paste a job or scholarship page link and I'll start a card from it. You then fill in the dates and requirements.</p>
-    <div class="field"><label>Page link</label><input type="url" id="lk-url" placeholder="https://…" inputmode="url"></div>
+    <h3>Add from a link or page</h3>
+    <p class="hint">Three ways — the page methods read the deadline too, and work offline. A link alone can't be read inside a browser, so it just fills the link and guesses a name (unless you've deployed the fetch-meta function).</p>
+    <div class="field"><label>1 · Paste the page text or HTML (best)</label>
+      <textarea id="lk-text" placeholder="Open the job/scholarship page, select all, copy, and paste here…"></textarea></div>
+    <div class="field"><label>2 · Or upload a saved page</label>
+      <input type="file" id="lk-file" accept=".html,.htm,.txt,.mhtml,text/html,text/plain"></div>
+    <div class="field"><label>3 · Or just a link</label>
+      <input type="url" id="lk-url" placeholder="https://…" inputmode="url"></div>
     <div id="lk-msg" class="hint"></div>
     <div class="modalactions"><button class="btn ghost" id="lk-cancel" type="button">Cancel</button><button class="btn primary" id="lk-go" type="button">Continue</button></div>
   </div>`;
   document.body.appendChild(ov);
   const close=()=>ov.remove();
+  const msg=ov.querySelector('#lk-msg');
   ov.addEventListener('click', e=>{ if(e.target===ov) close(); });
   ov.querySelector('#lk-cancel').onclick=close;
   ov.querySelector('#lk-go').onclick=async()=>{
+    const pasted=ov.querySelector('#lk-text').value.trim();
+    const file=ov.querySelector('#lk-file').files[0];
     const url=ov.querySelector('#lk-url').value.trim();
-    const msg=ov.querySelector('#lk-msg');
-    if(!safeUrl(url)){ msg.textContent='Please paste a valid http(s) link.'; return; }
-    let meta=null;
-    const go=ov.querySelector('#lk-go');
-    if(window.Sync && Sync.fetchMeta){ go.disabled=true; msg.textContent='Reading the page…'; try{ meta=await Sync.fetchMeta(url); }catch(e){} }
-    const prefill={ id:'', name:(meta&&meta.title)||guessFromUrl(url), type:'job-nl', loc:'', rtw:'ok', prio:'md', url:url, rolling:false,
-      dates:[{k:'Deadline',d:'',est:0}], reqs:[], status:'Not started', notes:(meta&&meta.description)||'' };
-    close();
-    openForm(prefill, true);
+    // 1) uploaded file
+    if(file){
+      msg.textContent='Reading the page…';
+      try{ const txt=await file.text(); close(); openForm(prefillFrom(parsePage(txt, url), url), true); }
+      catch(e){ msg.textContent='Could not read that file.'; }
+      return;
+    }
+    // 2) pasted text/HTML
+    if(pasted){ close(); openForm(prefillFrom(parsePage(pasted, url), url), true); return; }
+    // 3) link only
+    if(safeUrl(url)){
+      let meta=null;
+      if(window.Sync && Sync.fetchMeta){ const go=ov.querySelector('#lk-go'); go.disabled=true; msg.textContent='Trying to read the page…'; try{ meta=await Sync.fetchMeta(url); }catch(e){} }
+      close();
+      openForm(prefillFrom(meta?{title:meta.title,description:meta.description,url}:{url}, url), true);
+      return;
+    }
+    msg.textContent='Paste the page text, upload a saved page, or enter a valid link.';
   };
 }
 

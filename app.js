@@ -1,4 +1,4 @@
-/* Opportunity Tracker — offline, installable, data saved on this device. */
+/* Opportunity Tracker — offline, installable, optional cross-device sync. */
 
 const STORE_KEY = 'opp-tracker-v2';
 const DAY = 86400000;
@@ -14,7 +14,7 @@ const RTW = { ok: ['NL now', 'ok'], sponsor: ['sponsor', 'warn'], block: ['no sp
 const PRIO = { hi: 'High fit', md: 'Medium', lo: 'Low' };
 const STATUSES = ['Not started', 'Preparing', 'Applied', 'Interview', 'Offer', 'Rejected', 'Watching'];
 
-/* ---- Seed: your 20 opportunities (used only the first time) ---- */
+/* ---- Seed: your 19 opportunities (used only the first time) ---- */
 const SEED = [
   {id:'transavia',name:'Transavia — Data Analyst, Commercial Insights',type:'job-nl',loc:'Schiphol',rtw:'ok',prio:'hi',url:'https://transavia.recruitee.com/',rolling:true,
    dates:[{k:'Open now (verify live)',d:null}],
@@ -94,10 +94,16 @@ function load(){
     const raw = JSON.parse(localStorage.getItem(STORE_KEY) || 'null');
     if(raw && Array.isArray(raw.items)) return raw;
   }catch(e){}
-  return { v:2, items: seedItems() };
+  return { v:2, items: seedItems(), updatedAt: Date.now() };
 }
 function save(){
   try{ localStorage.setItem(STORE_KEY, JSON.stringify(state)); }catch(e){}
+}
+/* commit = a data change: timestamp it, save locally, push to the cloud if signed in. */
+function commit(){
+  state.updatedAt = Date.now();
+  save();
+  if(window.Sync) Sync.schedulePush(state);
 }
 
 /* ---------- helpers ---------- */
@@ -157,10 +163,27 @@ function visible(){
   return items;
 }
 
+/* ---------- stats ---------- */
+function renderStats(){
+  const el=document.getElementById('stats'); if(!el) return;
+  const n=state.items.length;
+  let soonest=null, soonName='';
+  for(const o of state.items){
+    const nd=nextDate(o);
+    if(nd && !nd.now && (soonest===null || nd.days<soonest)){ soonest=nd.days; soonName=o.name.split(' — ')[0]; }
+  }
+  const applied=state.items.filter(o=>['Applied','Interview','Offer'].includes(o.status)).length;
+  let txt=`${n} tracked`;
+  if(applied) txt+=` · ${applied} in progress`;
+  if(soonest!==null) txt+=` · next in ${soonest}d (${esc(soonName)})`;
+  el.textContent=txt;
+}
+
 /* ---------- render ---------- */
 function render(){
   const list=document.getElementById('list');
   const items=visible();
+  renderStats();
   if(!items.length){
     list.innerHTML='<div class="empty">Nothing here yet. Tap <b>+ Add</b> to create an opportunity.</div>';
     return;
@@ -224,14 +247,14 @@ function findItem(id){ return state.items.find(o=>o.id===id); }
 document.addEventListener('change', e=>{
   const t=e.target;
   if(t.dataset.check!==undefined){
-    const o=findItem(t.dataset.check); if(o){ o.reqs[+t.dataset.i].done=t.checked; save(); render(); }
+    const o=findItem(t.dataset.check); if(o){ o.reqs[+t.dataset.i].done=t.checked; commit(); render(); }
   }else if(t.dataset.status!==undefined){
-    const o=findItem(t.dataset.status); if(o){ o.status=t.value; save(); }
+    const o=findItem(t.dataset.status); if(o){ o.status=t.value; commit(); renderStats(); }
   }
 });
 document.addEventListener('input', e=>{
   if(e.target.dataset.note!==undefined){
-    const o=findItem(e.target.dataset.note); if(o){ o.notes=e.target.value; save(); }
+    const o=findItem(e.target.dataset.note); if(o){ o.notes=e.target.value; commit(); }
   }
 });
 document.addEventListener('click', e=>{
@@ -240,15 +263,15 @@ document.addEventListener('click', e=>{
     const o=findItem(t.dataset.addreq);
     const inp=document.querySelector(`[data-newreq="${t.dataset.addreq}"]`);
     const v=inp&&inp.value.trim();
-    if(o&&v){ o.reqs.push({t:v,done:false}); save(); render(); }
+    if(o&&v){ o.reqs.push({t:v,done:false}); commit(); render(); }
   }else if(t.dataset.delreq!==undefined){
-    const o=findItem(t.dataset.delreq); if(o){ o.reqs.splice(+t.dataset.i,1); save(); render(); }
+    const o=findItem(t.dataset.delreq); if(o){ o.reqs.splice(+t.dataset.i,1); commit(); render(); }
   }else if(t.dataset.edit!==undefined){
     openForm(findItem(t.dataset.edit));
   }else if(t.dataset.remove!==undefined){
     const o=findItem(t.dataset.remove);
     if(o && confirm(`Delete "${o.name}"? This can't be undone.`)){
-      state.items=state.items.filter(x=>x.id!==o.id); save(); render(); toast('Deleted');
+      state.items=state.items.filter(x=>x.id!==o.id); commit(); render(); toast('Deleted');
     }
   }
 });
@@ -260,7 +283,7 @@ document.addEventListener('keydown', e=>{
   }
 });
 
-/* ---------- filter chips + sort ---------- */
+/* ---------- filter chips ---------- */
 function buildFilters(){
   const f=document.getElementById('filters');
   f.innerHTML='';
@@ -315,8 +338,7 @@ function openForm(existing){
     </div>`;
   document.body.appendChild(ov);
 
-  function dateRowEl(){ return ov.querySelector('#f-dates'); }
-  ov.querySelector('#f-adddate').onclick=()=>{ dateRowEl().insertAdjacentHTML('beforeend', dateRow({k:'',d:'',est:0})); };
+  ov.querySelector('#f-adddate').onclick=()=>{ ov.querySelector('#f-dates').insertAdjacentHTML('beforeend', dateRow({k:'',d:'',est:0})); };
   ov.querySelector('#f-addreq').onclick=()=>{ ov.querySelector('#f-reqs').insertAdjacentHTML('beforeend', reqRow('')); };
   ov.addEventListener('click', ev=>{
     if(ev.target.dataset.droprow!==undefined) ev.target.closest('.drow').remove();
@@ -349,11 +371,10 @@ function openForm(existing){
     }else{
       const existingReqs=o.reqs||[];
       Object.assign(o, payload);
-      // keep done-state for unchanged requirement text
       o.reqs=reqs.map(t=>{ const was=existingReqs.find(r=>r.t===t); return {t, done:was?was.done:false}; });
       toast('Saved');
     }
-    save(); render(); ov.remove();
+    commit(); render(); ov.remove();
   };
   ov.querySelector('#f-name').focus();
 }
@@ -388,14 +409,18 @@ function importData(file){
     try{
       const data=JSON.parse(r.result);
       if(!data||!Array.isArray(data.items)) throw 0;
-      state=data; save(); buildFilters(); render(); toast('Backup restored');
+      state=data; state.updatedAt=Date.now(); save();
+      if(window.Sync) Sync.schedulePush(state);
+      buildFilters(); render(); toast('Backup restored');
     }catch(e){ alert('That file could not be read as a tracker backup.'); }
   };
   r.readAsText(file);
 }
 function resetSeed(){
-  if(confirm('Reset to the original 20 opportunities? Your current items and ticks will be replaced.')){
-    state={v:2, items:seedItems()}; save(); buildFilters(); render(); toast('Reset');
+  if(confirm('Reset to the original 19 opportunities? Your current items and ticks will be replaced.')){
+    state={v:2, items:seedItems(), updatedAt:Date.now()}; save();
+    if(window.Sync) Sync.schedulePush(state);
+    buildFilters(); render(); toast('Reset');
   }
 }
 
@@ -406,6 +431,58 @@ function toast(msg){
   if(!el){ el=document.createElement('div'); el.className='toast'; document.body.appendChild(el); }
   el.textContent=msg; el.classList.add('show');
   clearTimeout(toastT); toastT=setTimeout(()=>el.classList.remove('show'),1600);
+}
+
+/* ---------- sync UI ---------- */
+function updateSyncBtn(st, email){
+  const b=document.getElementById('syncBtn'); if(!b) return;
+  const map={ nolib:'Sync ·', unconfigured:'Set up sync', signedout:'Sign in to sync', synced:'✓ Synced' };
+  b.textContent = map[st] || 'Sync';
+  b.classList.toggle('on', st==='synced');
+  b.title = st==='synced' && email ? ('Synced as '+email) : '';
+}
+function openSync(){
+  const st = window.Sync ? Sync.status() : 'nolib';
+  const email = window.Sync ? Sync.emailOf() : '';
+  const ov=document.createElement('div'); ov.className='overlay';
+  let body='';
+  if(st==='nolib'){
+    body=`<p class="hint">You're offline, so sync can't load right now. Reopen the app with a connection to set it up.</p>`;
+  }else if(st==='unconfigured'){
+    body=`
+      <p class="hint">Paste the two values from your Supabase project (Settings → API). This stores them on this device only.</p>
+      <div class="field"><label>Project URL</label><input type="url" id="s-url" placeholder="https://xxxx.supabase.co"></div>
+      <div class="field"><label>anon / public key</label><input type="text" id="s-key" placeholder="eyJhbGciOi…"></div>
+      <div class="modalactions"><button class="btn ghost" id="s-cancel" type="button">Close</button><button class="btn primary" id="s-savecfg" type="button">Save &amp; reload</button></div>`;
+  }else if(st==='signedout'){
+    body=`
+      <p class="hint">Enter your email. You'll get a one-tap sign-in link. Request it on each device (phone and PC) and open the link on that device.</p>
+      <div class="field"><label>Email</label><input type="email" id="s-email" placeholder="you@email.com"></div>
+      <div id="s-msg" class="hint"></div>
+      <div class="modalactions"><button class="btn ghost" id="s-cancel" type="button">Close</button><button class="btn primary" id="s-send" type="button">Send link</button></div>`;
+  }else{
+    body=`
+      <p class="hint">Synced as <b>${esc(email)}</b>. Your opportunities, ticks and notes stay the same on every device where you sign in with this email.</p>
+      <div class="modalactions"><button class="btn ghost" id="s-cancel" type="button">Close</button><button class="btn danger" id="s-signout" type="button">Sign out</button></div>`;
+  }
+  ov.innerHTML=`<div class="modal" role="dialog" aria-modal="true"><h3>Sync across devices</h3>${body}</div>`;
+  document.body.appendChild(ov);
+  const close=()=>ov.remove();
+  ov.addEventListener('click', ev=>{ if(ev.target===ov) close(); });
+  const c=ov.querySelector('#s-cancel'); if(c) c.onclick=close;
+  const sc=ov.querySelector('#s-savecfg'); if(sc) sc.onclick=()=>{
+    const url=ov.querySelector('#s-url').value, key=ov.querySelector('#s-key').value;
+    if(!url.trim()||!key.trim()) return;
+    Sync.saveConfig(url,key); location.reload();
+  };
+  const sb=ov.querySelector('#s-send'); if(sb) sb.onclick=async()=>{
+    const email=ov.querySelector('#s-email').value.trim(); const msg=ov.querySelector('#s-msg');
+    if(!email){ return; }
+    sb.disabled=true; msg.textContent='Sending…';
+    try{ await Sync.signIn(email); msg.textContent='Check your email for the sign-in link (it can take a minute; check spam).'; }
+    catch(e){ msg.textContent='Could not send: '+(e.message||'try again'); sb.disabled=false; }
+  };
+  const so=ov.querySelector('#s-signout'); if(so) so.onclick=async()=>{ await Sync.signOut(); close(); toast('Signed out'); };
 }
 
 /* ---------- boot ---------- */
@@ -419,8 +496,29 @@ document.getElementById('addBtn').addEventListener('click', ()=>openForm(null));
 document.getElementById('exportBtn').addEventListener('click', exportData);
 document.getElementById('resetBtn').addEventListener('click', resetSeed);
 document.getElementById('importInput').addEventListener('change', e=>{ if(e.target.files[0]) importData(e.target.files[0]); e.target.value=''; });
+document.getElementById('syncBtn').addEventListener('click', openSync);
 
-/* register service worker for offline + install */
+/* install prompt (Android / desktop Chrome) */
+let deferredPrompt=null;
+window.addEventListener('beforeinstallprompt', e=>{
+  e.preventDefault(); deferredPrompt=e;
+  const b=document.getElementById('installBtn');
+  if(b){ b.hidden=false; b.onclick=async()=>{ b.hidden=true; deferredPrompt.prompt(); deferredPrompt=null; }; }
+});
+window.addEventListener('appinstalled', ()=>{ const b=document.getElementById('installBtn'); if(b) b.hidden=true; });
+
+/* sync init */
+if(window.Sync){
+  Sync.init({
+    getState: ()=>state,
+    onState: (remote)=>{ if(remote&&Array.isArray(remote.items)){ state=remote; save(); buildFilters(); render(); toast('Synced'); } },
+    onStatus: (st,email)=>updateSyncBtn(st,email)
+  });
+  // pull fresh data when returning to the app
+  document.addEventListener('visibilitychange', ()=>{ if(!document.hidden && window.Sync) Sync.pull(); });
+}
+
+/* service worker */
 if('serviceWorker' in navigator){
   window.addEventListener('load', ()=>{ navigator.serviceWorker.register('./sw.js').catch(()=>{}); });
 }

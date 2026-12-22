@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <title>Opportunity Tracker</title>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="description" content="Track aviation jobs, funded PhDs, master's programmes and scholarships — deadlines, requirement checklists, status and notes, offline.">
+<meta name="description" content="Track aviation jobs, funded PhDs, master's programmes and scholarships — deadlines, requirement checklists, status and notes, offline, with cross-device sync.">
 <meta name="theme-color" content="#1b365f">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/favicon-32.png" sizes="32x32" type="image/png">
@@ -19,7 +19,11 @@
   <header class="top">
     <div>
       <h1>Opportunity Tracker</h1>
-      <p class="sub">Aviation jobs, funded PhDs, master's &amp; scholarships — all in one place.</p>
+      <p class="sub" id="stats">Loading…</p>
+    </div>
+    <div class="topbtns">
+      <button class="btn sm" id="installBtn" type="button" hidden>Install</button>
+      <button class="btn sm syncbtn" id="syncBtn" type="button">Sync</button>
     </div>
   </header>
 
@@ -29,7 +33,7 @@
     <span class="b warn">sponsor</span> needs visa sponsorship ·
     <span class="b block">no sponsor</span> ruled out without local rights ·
     <span class="b">host permit</span> arranged by the university.
-    Everything you tick, type and add is saved on this device.
+    Everything you tick, type and add is saved on this device, and synced across devices once you sign in.
   </div>
 
   <input id="search" class="search" type="text" placeholder="Search opportunities…" autocomplete="off">
@@ -48,7 +52,7 @@
   <div id="list"></div>
 
   <footer>
-    Reminders are sent separately by Claude, not by this app.<br>
+    Deadline reminders are sent separately by Claude, not by this app.<br>
     <button id="exportBtn" type="button">Back up (download)</button> ·
     <label for="importInput" style="cursor:pointer;text-decoration:underline;color:var(--navy)">Restore backup</label>
     <input id="importInput" type="file" accept="application/json,.json" hidden> ·
@@ -58,6 +62,9 @@
 
 <button class="fab" id="addBtn" type="button">+ Add</button>
 
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="config.js"></script>
+<script src="sync.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

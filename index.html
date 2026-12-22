@@ -4,10 +4,10 @@
 <meta charset="utf-8">
 <title>Opportunity Tracker</title>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="description" content="Track aviation jobs, funded PhDs, master's programmes and scholarships — deadlines, requirement checklists, status and notes, offline, with cross-device sync.">
+<meta name="description" content="Track aviation jobs, funded PhDs, master's programmes and scholarships — home dashboard, deadlines calendar, requirement checklists, notes, offline, with cross-device sync.">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self' https://*.supabase.co wss://*.supabase.co; base-uri 'self'; form-action 'self'; object-src 'none'">
 <meta name="referrer" content="no-referrer">
-<meta name="theme-color" content="#1b365f">
+<meta name="theme-color" content="#1b3a63">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/favicon-32.png" sizes="32x32" type="image/png">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
@@ -20,7 +20,7 @@
 <div class="wrap">
   <header class="top">
     <div>
-      <h1>Opportunity Tracker</h1>
+      <h1 id="appTitle">Opportunity Tracker</h1>
       <p class="sub" id="stats">Loading…</p>
     </div>
     <div class="topbtns">
@@ -29,42 +29,53 @@
     </div>
   </header>
 
-  <div class="banner">
-    Dates marked <b>~</b> are estimated from last year's cycle — confirm on each official page.
-    Right-to-work: <span class="b ok">NL now</span> Zoekjaar covers it ·
-    <span class="b warn">sponsor</span> needs visa sponsorship ·
-    <span class="b block">no sponsor</span> ruled out without local rights ·
-    <span class="b">host permit</span> arranged by the university.
-    Everything you tick, type and add is saved on this device, and synced across devices once you sign in.
-  </div>
+  <!-- HOME -->
+  <section id="view-home" class="view"></section>
 
-  <input id="search" class="search" type="text" placeholder="Search opportunities…" autocomplete="off">
+  <!-- OPPORTUNITIES -->
+  <section id="view-list" class="view" hidden>
+    <div class="banner">
+      Dates marked <b>~</b> are estimated from last year's cycle — confirm on each official page.
+      Right-to-work: <span class="b ok">NL now</span> Zoekjaar covers it ·
+      <span class="b warn">sponsor</span> needs visa sponsorship ·
+      <span class="b block">no sponsor</span> ruled out without local rights ·
+      <span class="b">host permit</span> arranged by the university.
+    </div>
+    <input id="search" class="search" type="text" placeholder="Search opportunities…" autocomplete="off">
+    <div class="controls" id="filters"></div>
+    <div class="sortbar">
+      <label for="sort">Sort by</label>
+      <select id="sort">
+        <option value="date">Next date</option>
+        <option value="priority">Priority / fit</option>
+        <option value="progress">Progress</option>
+      </select>
+      <button class="btn sm" id="linkBtn" type="button" style="margin-left:auto">+ From link</button>
+    </div>
+    <div id="list"></div>
+    <footer>
+      Deadline reminders are sent separately by Claude, not by this app.<br>
+      <button id="exportBtn" type="button">Back up (download)</button> ·
+      <label for="importInput" style="cursor:pointer;text-decoration:underline;color:var(--accent)">Restore backup</label>
+      <input id="importInput" type="file" accept="application/json,.json" hidden> ·
+      <button id="pinBtn" type="button">PIN lock</button> ·
+      <button id="resetBtn" type="button">Reset to defaults</button>
+    </footer>
+  </section>
 
-  <div class="controls" id="filters"></div>
-
-  <div class="sortbar">
-    <label for="sort">Sort by</label>
-    <select id="sort">
-      <option value="date">Next date</option>
-      <option value="priority">Priority / fit</option>
-      <option value="progress">Progress</option>
-    </select>
-    <button class="btn sm" id="linkBtn" type="button" style="margin-left:auto">+ From link</button>
-  </div>
-
-  <div id="list"></div>
-
-  <footer>
-    Deadline reminders are sent separately by Claude, not by this app.<br>
-    <button id="exportBtn" type="button">Back up (download)</button> ·
-    <label for="importInput" style="cursor:pointer;text-decoration:underline;color:var(--navy)">Restore backup</label>
-    <input id="importInput" type="file" accept="application/json,.json" hidden> ·
-    <button id="pinBtn" type="button">PIN lock</button> ·
-    <button id="resetBtn" type="button">Reset to defaults</button>
-  </footer>
+  <!-- CALENDAR -->
+  <section id="view-calendar" class="view" hidden>
+    <div id="cal"></div>
+  </section>
 </div>
 
 <button class="fab" id="addBtn" type="button">+ Add</button>
+
+<nav class="tabbar" id="tabbar">
+  <button class="tab on" data-view="home" type="button"><span class="ti">⌂</span><span>Home</span></button>
+  <button class="tab" data-view="list" type="button"><span class="ti">◉</span><span>Opportunities</span></button>
+  <button class="tab" data-view="calendar" type="button"><span class="ti">▦</span><span>Calendar</span></button>
+</nav>
 
 <script src="vendor/supabase.js"></script>
 <script src="config.js"></script>

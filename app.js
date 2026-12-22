@@ -97,7 +97,7 @@ function loadPlain(){
     const raw = JSON.parse(localStorage.getItem(STORE_KEY) || 'null');
     if(raw && Array.isArray(raw.items)) return raw;
   }catch(e){}
-  return { v:2, items: seedItems(), updatedAt: Date.now() };
+  return { v:2, items: seedItems(), todos: [], updatedAt: Date.now() };
 }
 let saveChain = Promise.resolve();
 function save(){
@@ -530,18 +530,18 @@ function importData(file){
     try{
       const data=JSON.parse(r.result);
       if(!data||!Array.isArray(data.items)) throw 0;
-      state=data; state.updatedAt=Date.now(); save();
+      state=data; if(!Array.isArray(state.todos)) state.todos=[]; state.updatedAt=Date.now(); save();
       if(window.Sync) Sync.schedulePush(state);
-      buildFilters(); render(); toast('Backup restored');
+      buildFilters(); setView(currentView); toast('Backup restored');
     }catch(e){ alert('That file could not be read as a tracker backup.'); }
   };
   r.readAsText(file);
 }
 function resetSeed(){
   if(confirm('Reset to the original 19 opportunities? Your current items and ticks will be replaced.')){
-    state={v:2, items:seedItems(), updatedAt:Date.now()}; save();
+    state={v:2, items:seedItems(), todos:(state.todos||[]), updatedAt:Date.now()}; save();
     if(window.Sync) Sync.schedulePush(state);
-    buildFilters(); render(); toast('Reset');
+    buildFilters(); setView(currentView); toast('Reset');
   }
 }
 
@@ -746,10 +746,181 @@ function openPinSettings(){
   if(g('#p-remove')) g('#p-remove').onclick=()=>{ if(confirm('Remove the PIN lock? Data will no longer be encrypted on this device.')){ removePin(); close(); toast('PIN removed'); } };
 }
 
+/* ---------- views / navigation ---------- */
+let currentView='home';
+function setView(v){
+  currentView=v;
+  ['home','list','calendar'].forEach(name=>{
+    const sec=document.getElementById('view-'+name);
+    if(sec) sec.hidden = (name!==v);
+  });
+  document.querySelectorAll('.tab').forEach(t=>t.classList.toggle('on', t.dataset.view===v));
+  const fab=document.getElementById('addBtn'); if(fab) fab.style.display = (v==='calendar') ? 'none' : '';
+  if(v==='home') renderHome();
+  else if(v==='list') render();
+  else if(v==='calendar') renderCalendar();
+  renderStats();
+  window.scrollTo(0,0);
+}
+
+/* ---------- home ---------- */
+function longDate(dt){
+  const days=['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
+  const mon=['January','February','March','April','May','June','July','August','September','October','November','December'];
+  return days[dt.getDay()]+', '+dt.getDate()+' '+mon[dt.getMonth()]+' '+dt.getFullYear();
+}
+function upcomingEvents(n){
+  const T=today0(); const evs=[];
+  for(const o of state.items){
+    for(const x of (o.dates||[])){ const dt=parseD(x.d); if(dt && dt>=T) evs.push({o, label:x.k, dt, est:x.est}); }
+  }
+  evs.sort((a,b)=>a.dt-b.dt);
+  return evs.slice(0,n);
+}
+function renderHome(){
+  const el=document.getElementById('view-home'); if(!el) return;
+  const now=new Date();
+  const hr=now.getHours();
+  const greet = hr<12?'Good morning':hr<18?'Good afternoon':'Good evening';
+  const n=state.items.length;
+  const inProg=state.items.filter(o=>['Applied','Interview','Offer'].includes(o.status)).length;
+  const up=upcomingEvents(5);
+  const next=up[0];
+  const nextDays=next?Math.round((next.dt-today0())/DAY):null;
+  const todos=state.todos||[];
+  const openTodos=todos.filter(t=>!t.done).length;
+
+  el.innerHTML=`
+    <div class="hero">
+      <h2>${greet}, Lisi</h2>
+      <p class="hint">${longDate(now)}</p>
+    </div>
+    <div class="tiles">
+      <div class="tile"><span class="tnum">${n}</span><span class="tlab">tracked</span></div>
+      <div class="tile"><span class="tnum">${inProg}</span><span class="tlab">in progress</span></div>
+      <div class="tile"><span class="tnum">${nextDays!==null?(next.est?'~':'')+nextDays+'d':'—'}</span><span class="tlab">next date</span></div>
+    </div>
+
+    <h3 class="sechead">Upcoming dates</h3>
+    <div class="upcoming">
+      ${up.length ? up.map(e=>{
+        const d=Math.round((e.dt-today0())/DAY);
+        const cls=d<=14?'red':d<=30?'amber':'mut';
+        return `<button class="up-item" data-go-list type="button">
+          <span class="up-main"><b>${esc(e.o.name.split(' — ')[0])}</b><span class="up-sub">${esc(e.label)}</span></span>
+          <span class="up-when"><span class="count ${cls}">${e.est?'~':''}${d}d</span></span>
+        </button>`;
+      }).join('') : '<p class="hint">No dated items coming up. Open items show under Opportunities.</p>'}
+    </div>
+
+    <h3 class="sechead">To-do ${openTodos?`<span class="secbadge">${openTodos}</span>`:''}</h3>
+    <div class="addreq">
+      <input type="text" id="todo-input" placeholder="Add a to-do…" autocomplete="off">
+      <button class="btn sm primary" id="todo-add" type="button">Add</button>
+    </div>
+    <ul class="todos">
+      ${todos.length ? todos.map(t=>`<li class="${t.done?'done':''}">
+          <input type="checkbox" data-todo-check="${t.id}" ${t.done?'checked':''} aria-label="Done">
+          <label>${esc(t.text)}</label>
+          <button class="del" data-todo-del="${t.id}" aria-label="Delete">×</button>
+        </li>`).join('') : '<li class="todo-empty hint">Nothing yet — add your next action above.</li>'}
+    </ul>
+  `;
+}
+
+function addTodoFromInput(){
+  const inp=document.getElementById('todo-input'); if(!inp) return;
+  const v=inp.value.trim(); if(!v) return;
+  if(!Array.isArray(state.todos)) state.todos=[];
+  state.todos.push({id:uid(), text:v, done:false});
+  commit(); renderHome();
+  const f=document.getElementById('todo-input'); if(f) f.focus();
+}
+
+/* ---------- calendar ---------- */
+let calCursor = (function(){ const n=new Date(); return {y:n.getFullYear(), m:n.getMonth()}; })();
+let calSelected = null;
+function renderCalendar(){
+  const el=document.getElementById('cal'); if(!el) return;
+  const {y,m}=calCursor;
+  const MON=['January','February','March','April','May','June','July','August','September','October','November','December'];
+  // map day-of-month -> events
+  const map={};
+  for(const o of state.items) for(const x of (o.dates||[])){
+    const dt=parseD(x.d);
+    if(dt && dt.getFullYear()===y && dt.getMonth()===m){ const d=dt.getDate(); (map[d]=map[d]||[]).push({o, label:x.k, est:x.est}); }
+  }
+  const firstDow=(new Date(y,m,1).getDay()+6)%7; // Monday-first
+  const days=new Date(y,m+1,0).getDate();
+  const now=new Date(); const isThisMonth=(now.getFullYear()===y && now.getMonth()===m);
+  const todayD=now.getDate();
+  if(calSelected===null) calSelected = isThisMonth ? todayD : (Object.keys(map)[0]?+Object.keys(map)[0]:1);
+
+  let cells='';
+  for(let i=0;i<firstDow;i++) cells+='<div class="cell empty"></div>';
+  for(let d=1;d<=days;d++){
+    const has=!!map[d];
+    const cls=['cell'];
+    if(has) cls.push('has');
+    if(isThisMonth && d===todayD) cls.push('today');
+    if(d===calSelected) cls.push('sel');
+    cells+=`<button class="${cls.join(' ')}" data-day="${d}" type="button">${d}${has?'<i class="dot"></i>':''}</button>`;
+  }
+  const dow=['Mon','Tue','Wed','Thu','Fri','Sat','Sun'].map(x=>`<div class="dow">${x}</div>`).join('');
+  const selEvents=map[calSelected]||[];
+  const selDate=new Date(y,m,calSelected);
+
+  el.innerHTML=`
+    <div class="calhead">
+      <button class="calnav" id="cal-prev" type="button" aria-label="Previous month">‹</button>
+      <div class="caltitle">${MON[m]} ${y}</div>
+      <button class="calnav" id="cal-next" type="button" aria-label="Next month">›</button>
+    </div>
+    <div class="calgrid">${dow}${cells}</div>
+    <h3 class="sechead">${longDate(selDate)}</h3>
+    <div class="cal-events">
+      ${selEvents.length ? selEvents.map(e=>{
+        const rtw=RTW[e.o.rtw]||['',''];
+        return `<button class="ev" data-go-list type="button">
+          <span class="ev-main"><b>${esc(e.o.name.split(' — ')[0])}</b><span class="up-sub">${e.est?'~':''}${esc(e.label)}</span></span>
+          ${rtw[0]?`<span class="b ${rtw[1]}">${rtw[0]}</span>`:''}
+        </button>`;
+      }).join('') : '<p class="hint">Nothing on this day.</p>'}
+    </div>
+    <p class="hint" style="margin-top:14px">Dots mark days with a deadline, opening or start date. ~ means estimated.</p>
+  `;
+}
+
 /* ---------- boot ---------- */
 function initApp(){
+  if(!Array.isArray(state.todos)) state.todos=[];
   buildFilters();
-  render();
+  setView('home');
+
+  // bottom nav
+  document.getElementById('tabbar').addEventListener('click', e=>{
+    const t=e.target.closest('.tab'); if(t) setView(t.dataset.view);
+  });
+
+  // home + calendar interactions
+  document.addEventListener('click', e=>{
+    const t=e.target;
+    if(t.id==='todo-add' || (t.dataset && t.dataset.todoAddEnter)){ addTodoFromInput(); }
+    else if(t.dataset && t.dataset.todoDel!==undefined){ state.todos=state.todos.filter(x=>x.id!==t.dataset.todoDel); commit(); renderHome(); }
+    else if(t.closest && t.closest('[data-go-list]')){ setView('list'); }
+    else if(t.id==='cal-prev'){ calSelected=null; calCursor.m--; if(calCursor.m<0){calCursor.m=11;calCursor.y--;} renderCalendar(); }
+    else if(t.id==='cal-next'){ calSelected=null; calCursor.m++; if(calCursor.m>11){calCursor.m=0;calCursor.y++;} renderCalendar(); }
+    else if(t.dataset && t.dataset.day!==undefined){ calSelected=+t.dataset.day; renderCalendar(); }
+  });
+  document.addEventListener('change', e=>{
+    if(e.target.dataset && e.target.dataset.todoCheck!==undefined){
+      const td=(state.todos||[]).find(x=>x.id===e.target.dataset.todoCheck);
+      if(td){ td.done=e.target.checked; commit(); renderHome(); }
+    }
+  });
+  document.addEventListener('keydown', e=>{
+    if(e.key==='Enter' && e.target.id==='todo-input'){ e.preventDefault(); addTodoFromInput(); }
+  });
 
   document.getElementById('sort').addEventListener('change', e=>{ sortMode=e.target.value; render(); });
   document.getElementById('search').addEventListener('input', e=>{ query=e.target.value; render(); });
@@ -774,7 +945,7 @@ function initApp(){
   if(window.Sync){
     Sync.init({
       getState: ()=>state,
-      onState: (remote)=>{ if(remote&&Array.isArray(remote.items)){ state=remote; save(); buildFilters(); render(); toast('Synced'); } },
+      onState: (remote)=>{ if(remote&&Array.isArray(remote.items)){ state=remote; if(!Array.isArray(state.todos)) state.todos=[]; save(); buildFilters(); setView(currentView); toast('Synced'); } },
       onStatus: (st,email)=>updateSyncBtn(st,email)
     });
     document.addEventListener('visibilitychange', ()=>{ if(!document.hidden && window.Sync) Sync.pull(); });

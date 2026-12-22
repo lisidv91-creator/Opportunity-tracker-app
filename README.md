@@ -4,7 +4,7 @@ A personal, installable web app (PWA) for tracking aviation jobs, funded PhDs, m
 
 ## Use it
 
-Open the published URL (see below). On your phone, use your browser's **Add to Home Screen** to install it.
+Open the published URL (see below). On your phone, use your browser's **Add to Home Screen** to install it. The bottom menu has three screens: **Home** (greeting, stat tiles, upcoming dates, personal to-do list), **Opportunities** (the full list, filterable by category), and **Calendar** (a month view with your deadlines and key dates marked).
 
 - **+ Add** — create your own opportunity (dates, requirements, link).
 - Tick requirements to fill the progress bar; set a status; write notes.

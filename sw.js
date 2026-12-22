@@ -1,5 +1,5 @@
 // Service worker — makes the app work offline and installable.
-const CACHE = 'opp-tracker-v2';
+const CACHE = 'opp-tracker-v3';
 const SHELL = [
   './',
   './index.html',
@@ -7,6 +7,7 @@ const SHELL = [
   './app.js',
   './config.js',
   './sync.js',
+  './vendor/supabase.js',
   './manifest.webmanifest',
   './icons/icon-192.png',
   './icons/icon-512.png',

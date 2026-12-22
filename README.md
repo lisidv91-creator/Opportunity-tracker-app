@@ -49,6 +49,17 @@ Without this, the app still works — data just stays on each device. To sync ph
 - Android: open in Chrome → menu → **Install app**.
 - PC: open in Chrome/Edge → the install icon in the address bar.
 
+## Security
+
+- **Your data is private per account.** Sync uses Supabase Row Level Security: the policies above mean each signed-in user can read and write only their own row (`auth.uid() = user_id`). No one can read your data with just the public URL or anon key.
+- **Email sign-in, no passwords stored.** Access is a one-time magic link to your email; there is no password for an attacker to guess or leak.
+- **No third-party scripts at runtime.** The Supabase library is self-hosted in `vendor/`, not loaded from a CDN, so a compromised CDN can't inject code.
+- **Content Security Policy.** The page only runs its own scripts and only connects to your Supabase project — this blocks injected/cross-site scripts.
+- **Links are sanitised.** Only `http(s)` links are clickable; `javascript:` and similar are stripped. All text you enter is escaped before display.
+- **Served over HTTPS** by GitHub Pages and Supabase.
+
+Limits worth knowing: data on each device is stored unencrypted in the browser, so anyone with your unlocked phone/PC could open the app. If you want a PIN lock on the app itself, that can be added. Keep your repo's Supabase keys as-is (safe to commit); never paste your Supabase *service_role* key anywhere in this project.
+
 ## Files
 
 - `index.html` — the app shell
@@ -56,6 +67,7 @@ Without this, the app still works — data just stays on each device. To sync ph
 - `app.js` — all logic and the seeded opportunity list (19 opportunities)
 - `config.js` — your Supabase URL + anon key (empty by default)
 - `sync.js` — cross-device sync
+- `vendor/supabase.js` — the Supabase client library (self-hosted, not from a CDN)
 - `manifest.webmanifest` — makes it installable
 - `sw.js` — service worker for offline use
 - `icons/` — app icons

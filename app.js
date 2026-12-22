@@ -139,6 +139,12 @@ function progress(o){
   return {c, n, pct:n?Math.round(c/n*100):0};
 }
 function esc(s){ return (s==null?'':String(s)).replace(/[&<>"]/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[m])); }
+// Only allow real web links — blocks javascript:, data:, etc.
+function safeUrl(u){
+  if(!u) return '';
+  try{ const p=new URL(u, location.href); return (p.protocol==='http:'||p.protocol==='https:') ? u : ''; }
+  catch(e){ return ''; }
+}
 
 /* ---------- filters ---------- */
 let filter='all';
@@ -204,7 +210,7 @@ function render(){
     const card=document.createElement('div');
     card.className='card';
     card.innerHTML=`
-      <h2>${o.url?`<a href="${esc(o.url)}" target="_blank" rel="noopener">${esc(o.name)}</a>`:esc(o.name)}</h2>
+      <h2>${safeUrl(o.url)?`<a href="${esc(safeUrl(o.url))}" target="_blank" rel="noopener noreferrer">${esc(o.name)}</a>`:esc(o.name)}</h2>
       <div class="badges">
         <span class="b">${TYPES[o.type]||esc(o.type)}</span>
         ${o.loc?`<span class="b">${esc(o.loc)}</span>`:''}

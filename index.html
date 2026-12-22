@@ -5,6 +5,8 @@
 <title>Opportunity Tracker</title>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="description" content="Track aviation jobs, funded PhDs, master's programmes and scholarships — deadlines, requirement checklists, status and notes, offline, with cross-device sync.">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self' https://*.supabase.co wss://*.supabase.co; base-uri 'self'; form-action 'self'; object-src 'none'">
+<meta name="referrer" content="no-referrer">
 <meta name="theme-color" content="#1b365f">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/favicon-32.png" sizes="32x32" type="image/png">
@@ -62,7 +64,7 @@
 
 <button class="fab" id="addBtn" type="button">+ Add</button>
 
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="vendor/supabase.js"></script>
 <script src="config.js"></script>
 <script src="sync.js"></script>
 <script src="app.js"></script>

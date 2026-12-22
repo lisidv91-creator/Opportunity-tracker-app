@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Opportunity Tracker</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="description" content="Track aviation jobs, funded PhDs, master's programmes and scholarships — deadlines, requirement checklists, status and notes, offline.">
+<meta name="theme-color" content="#1b365f">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/favicon-32.png" sizes="32x32" type="image/png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Tracker">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <div>
+      <h1>Opportunity Tracker</h1>
+      <p class="sub">Aviation jobs, funded PhDs, master's &amp; scholarships — all in one place.</p>
+    </div>
+  </header>
+
+  <div class="banner">
+    Dates marked <b>~</b> are estimated from last year's cycle — confirm on each official page.
+    Right-to-work: <span class="b ok">NL now</span> Zoekjaar covers it ·
+    <span class="b warn">sponsor</span> needs visa sponsorship ·
+    <span class="b block">no sponsor</span> ruled out without local rights ·
+    <span class="b">host permit</span> arranged by the university.
+    Everything you tick, type and add is saved on this device.
+  </div>
+
+  <input id="search" class="search" type="text" placeholder="Search opportunities…" autocomplete="off">
+
+  <div class="controls" id="filters"></div>
+
+  <div class="sortbar">
+    <label for="sort">Sort by</label>
+    <select id="sort">
+      <option value="date">Next date</option>
+      <option value="priority">Priority / fit</option>
+      <option value="progress">Progress</option>
+    </select>
+  </div>
+
+  <div id="list"></div>
+
+  <footer>
+    Reminders are sent separately by Claude, not by this app.<br>
+    <button id="exportBtn" type="button">Back up (download)</button> ·
+    <label for="importInput" style="cursor:pointer;text-decoration:underline;color:var(--navy)">Restore backup</label>
+    <input id="importInput" type="file" accept="application/json,.json" hidden> ·
+    <button id="resetBtn" type="button">Reset to defaults</button>
+  </footer>
+</div>
+
+<button class="fab" id="addBtn" type="button">+ Add</button>
+
+<script src="app.js"></script>
+</body>
+</html>

@@ -81,14 +81,46 @@ const SEED = [
 /* ---------- storage ---------- */
 function uid(){ return 'o' + Date.now().toString(36) + Math.random().toString(36).slice(2,6); }
 
+/* Extra detail for the seeded opportunities — only facts established in research, nothing invented. */
+const SEED_DETAILS={
+  transavia:{about:'Commercial / data analyst role at Transavia, based at Schiphol.',
+    eligibility:['Right to work in the Netherlands (your Zoekjaar covers it)'],
+    tips:['Lead with revenue/pricing analysis examples','SQL + Power BI is the main skill gap to close']},
+  klmba:{about:'Analyst role within KLM at Schiphol.',
+    eligibility:['Right to work in the Netherlands'],
+    tips:['Make sure the posting is a direct role, not the ≤2-year traineeship (that needs indefinite NL rights)']},
+  smbc:{about:'Graduate programme at an aircraft lessor in Dublin.',
+    eligibility:["Bachelor's 2:1 or above",'No visa sponsorship — needs existing Irish/EU work rights'],
+    tips:['Confirm eligibility by email before investing time','Practise the online assessments — that was last year’s blocker']},
+  rsm:{about:'Fully funded PhD (CAO-NU salary) on business ethics, responsibility & sustainability — your closest topical fit.',
+    eligibility:['MSc in business/economics/related','English proof — UK MSc exemption applies'],
+    tips:['The 2-page research statement is the decisive document','Use the GMAT/GRE equivalence route — don’t pay for the GMAT on spec']},
+  santanna:{about:'Funded PhD in Management (Sustainability area); scholarship ~€19,740/yr plus a housing allowance; starts October.',
+    eligibility:["Master's degree + transcript",'No GMAT required'],
+    tips:['The research project is what they judge — build it around your greenwashing / consumer-trust dissertation','Optional reference letters strengthen the application']},
+  carolina:{about:"Fundación Carolina scholarship for a master's in Spain; Cuban graduates are eligible.",
+    eligibility:["Bachelor's + transcript",'Choose a master from the Carolina catalogue'],
+    tips:['Prepare the Nota Media Equivalente (NME) early — it’s a common disqualifier','Tie the motivation essay to the SDGs']},
+  mfleet:{about:'Erasmus Mundus master in transport & sustainability across several European campuses.',
+    eligibility:["Bachelor's + transcript",'English proof (UK degree taught in English)'],
+    tips:['Submit as soon as the portal opens on 6 Jan','Use a Europass CV']},
+  spain:{about:'Pricing / revenue roles across IAG group airlines (British Airways, Vueling, IAG Cargo) in Spain.',
+    eligibility:['Usually requires work sponsorship for a non-EU national — confirm per employer'],
+    tips:['Apply in Spanish and English','Your native Spanish is a real advantage here']}
+};
+
 function seedItems(){
-  return SEED.map(o => ({
-    id:o.id, name:o.name, type:o.type, loc:o.loc, rtw:o.rtw, prio:o.prio,
-    url:o.url, rolling:!!o.rolling,
-    dates:(o.dates||[]).map(d => ({k:d.k, d:d.d||'', est:d.est?1:0})),
-    reqs:(o.reqs||[]).map(t => ({t, done:false})),
-    status:'Not started', notes:'', custom:false
-  }));
+  return SEED.map(o => {
+    const d=SEED_DETAILS[o.id]||{};
+    return {
+      id:o.id, name:o.name, type:o.type, loc:o.loc, rtw:o.rtw, prio:o.prio,
+      url:o.url, rolling:!!o.rolling,
+      dates:(o.dates||[]).map(x => ({k:x.k, d:x.d||'', est:x.est?1:0})),
+      reqs:(o.reqs||[]).map(t => ({t, done:false})),
+      about:d.about||'', eligibility:(d.eligibility||[]).slice(), tips:(d.tips||[]).slice(),
+      status:'Not started', notes:'', custom:false
+    };
+  });
 }
 
 let state;
@@ -177,10 +209,24 @@ function stepperHtml(o){
   }).join('')}</div>`;
 }
 
+/* expandable detail section: summary, eligibility, tips */
+function detailsHtml(o){
+  const has = (o.about&&o.about.trim()) || (o.eligibility&&o.eligibility.length) || (o.tips&&o.tips.length);
+  const open = expanded.has(o.id);
+  const body = has ? `
+      ${o.about?`<p class="det-about">${esc(o.about)}</p>`:''}
+      ${(o.eligibility&&o.eligibility.length)?`<div class="det-sec"><h4>Eligibility</h4><ul>${o.eligibility.map(x=>`<li>${esc(x)}</li>`).join('')}</ul></div>`:''}
+      ${(o.tips&&o.tips.length)?`<div class="det-sec"><h4>Tips</h4><ul class="det-tips">${o.tips.map(x=>`<li>${esc(x)}</li>`).join('')}</ul></div>`:''}
+    ` : `<p class="hint">No extra details yet — tap Edit to add a summary, eligibility and tips.</p>`;
+  return `<button class="detbtn" data-det="${o.id}" type="button">${open?'▴ Hide details':'▾ Details'}</button>
+    <div class="details" ${open?'':'hidden'}>${body}</div>`;
+}
+
 /* ---------- filters ---------- */
 let filter='all';
 let sortMode='date';
 let query='';
+const expanded=new Set();   // ids of cards with their details section open
 
 function visible(){
   let items=state.items.slice();
@@ -253,6 +299,7 @@ function render(){
       </div>
       ${stepperHtml(o)}
       ${o.dates&&o.dates.length?`<div class="timeline">${o.dates.map(x=>`<span class="tl">${esc(x.k)}${x.d?': <b>'+(x.est?'~':'')+fmt(x.d)+'</b>':''}</span>`).join('')}</div>`:''}
+      ${detailsHtml(o)}
       <div class="proglabel"><span>Requirements</span><span>${pr.c}/${pr.n} done</span></div>
       <div class="bar"><i style="width:${pr.pct}%"></i></div>
       <ul class="reqs">
@@ -299,6 +346,13 @@ document.addEventListener('input', e=>{
 });
 document.addEventListener('click', e=>{
   const t=e.target;
+  if(t.dataset.det!==undefined){
+    const id=t.dataset.det, card=t.closest('.card'); if(!card) return;
+    const det=card.querySelector('.details');
+    if(det.hasAttribute('hidden')){ det.removeAttribute('hidden'); expanded.add(id); t.textContent='▴ Hide details'; }
+    else{ det.setAttribute('hidden',''); expanded.delete(id); t.textContent='▾ Details'; }
+    return;
+  }
   if(t.dataset.addreq!==undefined){
     const o=findItem(t.dataset.addreq);
     const inp=document.querySelector(`[data-newreq="${t.dataset.addreq}"]`);
@@ -338,7 +392,7 @@ function buildFilters(){
 
 /* ---------- add / edit form ---------- */
 function openForm(existing, asNew){
-  const o = existing || {id:'', name:'', type:'job-nl', loc:'', rtw:'ok', prio:'md', url:'', rolling:false, dates:[{k:'Deadline',d:'',est:0}], reqs:[], status:'Not started', notes:''};
+  const o = existing || {id:'', name:'', type:'job-nl', loc:'', rtw:'ok', prio:'md', url:'', rolling:false, dates:[{k:'Deadline',d:'',est:0}], reqs:[], about:'', eligibility:[], tips:[], status:'Not started', notes:''};
   const isNew = asNew || !existing;
   const ov=document.createElement('div');
   ov.className='overlay';
@@ -365,11 +419,25 @@ function openForm(existing, asNew){
         <button class="btn sm ghost" id="f-adddate" type="button">+ Add date</button>
         <div class="hint">Tick “~” if the date is an estimate from last year's cycle.</div>
       </div>
-      <div class="field"><label>Requirements</label>
+      <div class="field"><label>Requirements (checklist)</label>
         <div class="reqsedit" id="f-reqs">
           ${(o.reqs&&o.reqs.length?o.reqs:[]).map(r=>reqRow(r.t)).join('')}
         </div>
         <button class="btn sm ghost" id="f-addreq" type="button">+ Add requirement</button>
+      </div>
+      <div class="field"><label>Summary (optional)</label>
+        <textarea id="f-about" placeholder="A line or two about this opportunity…">${esc(o.about||'')}</textarea></div>
+      <div class="field"><label>Eligibility criteria</label>
+        <div class="reqsedit" id="f-elig">
+          ${((o.eligibility&&o.eligibility.length)?o.eligibility:[]).map(x=>lineRow('el-t',x)).join('')}
+        </div>
+        <button class="btn sm ghost" id="f-addelig" type="button">+ Add criterion</button>
+      </div>
+      <div class="field"><label>Tips</label>
+        <div class="reqsedit" id="f-tips">
+          ${((o.tips&&o.tips.length)?o.tips:[]).map(x=>lineRow('tp-t',x)).join('')}
+        </div>
+        <button class="btn sm ghost" id="f-addtip" type="button">+ Add tip</button>
       </div>
       <div class="modalactions">
         <button class="btn ghost" id="f-cancel" type="button">Cancel</button>
@@ -380,6 +448,8 @@ function openForm(existing, asNew){
 
   ov.querySelector('#f-adddate').onclick=()=>{ ov.querySelector('#f-dates').insertAdjacentHTML('beforeend', dateRow({k:'',d:'',est:0})); };
   ov.querySelector('#f-addreq').onclick=()=>{ ov.querySelector('#f-reqs').insertAdjacentHTML('beforeend', reqRow('')); };
+  ov.querySelector('#f-addelig').onclick=()=>{ ov.querySelector('#f-elig').insertAdjacentHTML('beforeend', lineRow('el-t','')); };
+  ov.querySelector('#f-addtip').onclick=()=>{ ov.querySelector('#f-tips').insertAdjacentHTML('beforeend', lineRow('tp-t','')); };
   ov.addEventListener('click', ev=>{
     if(ev.target.dataset.droprow!==undefined) ev.target.closest('.drow').remove();
     if(ev.target.dataset.rdrop!==undefined) ev.target.closest('.rrow').remove();
@@ -395,6 +465,8 @@ function openForm(existing, asNew){
       est:r.querySelector('.d-est').checked?1:0
     })).filter(d=>d.k||d.d);
     const reqs=[...ov.querySelectorAll('#f-reqs .rrow')].map(r=>r.querySelector('.r-t').value.trim()).filter(Boolean);
+    const eligibility=[...ov.querySelectorAll('#f-elig .rrow')].map(r=>r.querySelector('.el-t').value.trim()).filter(Boolean);
+    const tips=[...ov.querySelectorAll('#f-tips .rrow')].map(r=>r.querySelector('.tp-t').value.trim()).filter(Boolean);
     const payload={
       name,
       type:ov.querySelector('#f-type').value,
@@ -403,6 +475,8 @@ function openForm(existing, asNew){
       prio:ov.querySelector('#f-prio').value,
       rtw:ov.querySelector('#f-rtw').value,
       rolling:ov.querySelector('#f-rolling').checked,
+      about:ov.querySelector('#f-about').value.trim(),
+      eligibility, tips,
       dates
     };
     if(isNew){
@@ -429,6 +503,12 @@ function dateRow(d){
 function reqRow(t){
   return `<div class="rrow">
     <input class="r-t" type="text" placeholder="Requirement" value="${esc(t)}">
+    <button class="btn sm ghost" type="button" data-rdrop>×</button>
+  </div>`;
+}
+function lineRow(cls,val){
+  return `<div class="rrow">
+    <input class="${cls}" type="text" value="${esc(val)}">
     <button class="btn sm ghost" type="button" data-rdrop>×</button>
   </div>`;
 }

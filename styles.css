@@ -211,3 +211,12 @@ footer button{color:var(--accent-ink);background:none;border:none;font:inherit;f
 .cell.sel{background:var(--accent);color:#fff;border-color:transparent;box-shadow:0 5px 12px rgba(217,84,46,.4)}
 .cell.sel .dot{background:#fff}
 .cal-events{display:flex;flex-direction:column;gap:10px}
+
+/* expandable details on cards */
+.detbtn{background:none;border:none;color:var(--accent-ink);font:inherit;font-size:13.5px;font-weight:650;cursor:pointer;padding:8px 0 2px}
+.details{padding:6px 0;border-top:1px dashed var(--line);margin-top:6px}
+.det-about{font-size:14.5px;color:var(--ink);margin:10px 0 8px;line-height:1.55}
+.det-sec{margin:12px 0}
+.det-sec h4{font-size:12px;text-transform:uppercase;letter-spacing:.05em;color:var(--mut);margin:0 0 6px;font-weight:700}
+.det-sec ul{margin:0;padding-left:18px}
+.det-sec li{font-size:14.5px;color:var(--ink);margin-bottom:5px;line-height:1.5}

@@ -157,6 +157,26 @@ function safeUrl(u){
   catch(e){ return ''; }
 }
 
+/* category line icons */
+const SVG_BRIEFCASE='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="7" width="18" height="13" rx="2.5"/><path d="M8 7V5.5A2.5 2.5 0 0 1 10.5 3h3A2.5 2.5 0 0 1 16 5.5V7"/><path d="M3 12.5h18"/></svg>';
+const SVG_CAP='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M22 10 12 5 2 10l10 5 10-5Z"/><path d="M6 12v5c0 1.3 2.7 3 6 3s6-1.7 6-3v-5"/></svg>';
+const SVG_AWARD='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="9" r="5"/><path d="M8.5 13.5 7 22l5-3 5 3-1.5-8.5"/></svg>';
+const SVG_DOC='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8Z"/><path d="M14 3v5h5"/></svg>';
+const ICONS={'job-nl':SVG_BRIEFCASE,'job-eu':SVG_BRIEFCASE,'phd':SVG_CAP,'master':SVG_AWARD,'default':SVG_DOC};
+
+/* per-application progress stepper */
+const PIPELINE=['Preparing','Applied','Interview','Offer'];
+function stepperHtml(o){
+  const st=o.status||'Not started';
+  if(st==='Rejected') return '<div class="stepper rej">Not moving forward</div>';
+  let idx = PIPELINE.indexOf(st);                 // -1 for Not started / Watching
+  const allDone = (st==='Offer');
+  return `<div class="stepper">${PIPELINE.map((lab,i)=>{
+    let cls = allDone ? 'done' : (idx>=0 && i<idx) ? 'done' : (i===idx) ? 'cur' : 'todo';
+    return `<div class="st-node ${cls}"><span class="st-dot">${cls==='done'?'✓':''}</span><span class="st-lab">${lab}</span></div>`;
+  }).join('')}</div>`;
+}
+
 /* ---------- filters ---------- */
 let filter='all';
 let sortMode='date';
@@ -221,7 +241,9 @@ function render(){
     const card=document.createElement('div');
     card.className='card type-'+o.type;
     card.innerHTML=`
-      <h2>${safeUrl(o.url)?`<a href="${esc(safeUrl(o.url))}" target="_blank" rel="noopener noreferrer">${esc(o.name)}</a>`:esc(o.name)}</h2>
+      <div class="cardtop"><span class="cicon">${ICONS[o.type]||ICONS.default}</span>
+        <h2>${safeUrl(o.url)?`<a href="${esc(safeUrl(o.url))}" target="_blank" rel="noopener noreferrer">${esc(o.name)}</a>`:esc(o.name)}</h2>
+      </div>
       <div class="badges">
         <span class="b">${TYPES[o.type]||esc(o.type)}</span>
         ${o.loc?`<span class="b">${esc(o.loc)}</span>`:''}
@@ -229,6 +251,7 @@ function render(){
         <span class="b ${o.prio}">${PRIO[o.prio]||''}</span>
         ${cd}
       </div>
+      ${stepperHtml(o)}
       ${o.dates&&o.dates.length?`<div class="timeline">${o.dates.map(x=>`<span class="tl">${esc(x.k)}${x.d?': <b>'+(x.est?'~':'')+fmt(x.d)+'</b>':''}</span>`).join('')}</div>`:''}
       <div class="proglabel"><span>Requirements</span><span>${pr.c}/${pr.n} done</span></div>
       <div class="bar"><i style="width:${pr.pct}%"></i></div>
@@ -266,7 +289,7 @@ document.addEventListener('change', e=>{
   if(t.dataset.check!==undefined){
     const o=findItem(t.dataset.check); if(o){ o.reqs[+t.dataset.i].done=t.checked; commit(); render(); }
   }else if(t.dataset.status!==undefined){
-    const o=findItem(t.dataset.status); if(o){ o.status=t.value; commit(); renderStats(); }
+    const o=findItem(t.dataset.status); if(o){ o.status=t.value; commit(); render(); }
   }
 });
 document.addEventListener('input', e=>{
@@ -755,7 +778,7 @@ function setView(v){
     if(sec) sec.hidden = (name!==v);
   });
   document.querySelectorAll('.tab').forEach(t=>t.classList.toggle('on', t.dataset.view===v));
-  const fab=document.getElementById('addBtn'); if(fab) fab.style.display = (v==='calendar') ? 'none' : '';
+  const fab=document.getElementById('addBtn'); if(fab) fab.style.display = (v==='list') ? '' : 'none';
   if(v==='home') renderHome();
   else if(v==='list') render();
   else if(v==='calendar') renderCalendar();

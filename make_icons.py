@@ -1,8 +1,8 @@
 import cairocffi as cairo
 import math, os
 
-G1 = (0x5a/255, 0x6c/255, 0xf5/255)   # indigo
-G2 = (0x8b/255, 0x5c/255, 0xf6/255)   # violet
+G1 = (0xe0/255, 0x60/255, 0x3a/255)   # terracotta
+G2 = (0xd1/255, 0x4a/255, 0x28/255)   # deep terracotta
 WHITE = (1, 1, 1)
 
 def rounded_rect(ctx, x, y, w, h, r):

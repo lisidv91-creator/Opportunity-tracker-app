@@ -38,10 +38,27 @@ function extractDeadline(text){
   const kw=/(application deadline|deadline|closing date|closes?:|closing on|applications?\s+(?:close|must be (?:received|submitted))|apply (?:by|before|no later than)|no later than|last date|closes on|open until|sluitingsdatum|solliciteer (?:voor|uiterlijk)|reageer voor|uiterlijk|date limite|scadenz\w*|entro il|fecha l[ií]mite|fecha de cierre|plazo|hasta el|bewerbungsschluss|bewerbungsfrist|bis zum)/ig;
   let m;
   while((m=kw.exec(text))){
-    const win=text.slice(m.index, m.index+110), iso=firstDate(win.slice(m[0].length));
-    if(iso) return {iso, snippet:win.slice(0,80).trim()};
+    // stay inside the same sentence: a later sentence may hold another date (an info session, the start)
+    const rest=text.slice(m.index+m[0].length, m.index+m[0].length+90).split(/[.!?]\s+(?=[A-ZÀ-Þ])/)[0].split('\n').slice(0,2).join('\n');
+    const win=m[0]+rest, iso=firstDate(rest);
+    if(iso) return {iso, snippet:win.slice(0,80).replace(/\s+/g,' ').trim()};
+  }
+  // "The application must be sent via the link below before 5 March 2027"
+  const soft=/\b(?:appl(?:y|ications?|icants?)|submi(?:t|tted|ssions?)|solicitud(?:es)?|candidaturas?|sollicitatie|bewerbung(?:en)?)\b[^.!?]{0,120}?\b(?:before|by|until|till|antes del?|hasta|vóór|voor|tot|bis|spätestens)\b/ig;
+  while((m=soft.exec(text))){
+    const end=m.index+m[0].length, iso=firstDate(text.slice(end,end+32));
+    if(iso) return {iso, snippet:text.slice(Math.max(m.index,end-60),end+22).replace(/\s+/g,' ').trim()};
   }
   return null;
+}
+// Employer named in the running text: "... at Copenhagen Business School invites applications"
+function orgInText(t){
+  const N="([A-ZÀ-Þ][\\w&'’.À-ÿ-]*(?: +(?:of|for|and|de|van|der|the|[A-ZÀ-Þ][\\w&'’.À-ÿ-]*)){0,6})";
+  let m=t.match(new RegExp('\\bat (?:the )?'+N+'\\s+(?:invites|is (?:now )?(?:seeking|looking|recruiting|offering)|seeks|offers)\\b'))
+     || t.match(new RegExp('\\b(?:The )?'+N+'\\s+(?:invites|is (?:now )?(?:seeking|looking|recruiting|hiring|offering)|seeks)\\b'))
+     || t.match(/\b(University of (?:the )?[A-ZÀ-Þ][\wÀ-ÿ-]+(?: [A-ZÀ-Þ][\wÀ-ÿ-]+)?|(?:[A-ZÀ-Þ][\wÀ-ÿ-]+ ){1,3}(?:University|Business School|School of Management|Airlines|Airport))\b/);
+  const v=m?m[1].replace(/^(?:The|At|In|Department of [A-Z]\w+ at)\s+/,'').trim():'';
+  return v && v.length<=60 && !/^(We|You|This|Our|It|She|He|They|Department|Faculty)\b/.test(v) ? v : '';
 }
 
 const PLACES={Netherlands:'netherlands nederland amsterdam rotterdam schiphol eindhoven utrecht delft groningen maastricht leiden nijmegen tilburg|the hague|den haag',
@@ -127,8 +144,9 @@ function readAdvert(input, url){
     const near=[lines[fromLine+1],lines[fromLine-1]].find(l=>l&&l.length<=60&&!NOISE.test(l)&&!/[.:!?]$|\d{2,}|https?:/.test(l)&&!placeOnly(l.split(/[·•(]/)[0])&&l.split(' ').length<=7);
     if(near) org=near.split(/\s*[·•]\s*/)[0];
   }
+  if(!org) org=orgInText(lines.join('\n').slice(0,2500));
   if(org && role && org.toLowerCase()===role.toLowerCase()) org='';
-  const flat=lines.join(' '), dl=extractDeadline(flat);
+  const flat=lines.join('\n'), dl=extractDeadline(flat);
   const stated=labelled(/^(?:location|place of work|where|locatie|standplaats|ubicaci[oó]n|lugar|standort|arbeitsort)\s*(?::\s*(.*))?$/i);
   const p=(stated&&placeIn(stated))||placeIn(title+' '+org)||placeIn(flat.slice(0,3000));
   return { name:org&&role?org+' — '+role:(org||role), url:link, about:about.slice(0,400),

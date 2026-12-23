@@ -398,7 +398,7 @@ function openForm(existing, asNew){
       <div class="field"><label for="f-loc">Where</label><input type="text" id="f-loc" value="${esc(o.loc)}" placeholder="City, country"></div>
     </div>
     <div class="field"><label for="f-dl">Deadline</label><input type="date" id="f-dl" value="${esc(dl.d)}">
-      ${o._snippet?`<p class="hint">Found in the text: “${esc(o._snippet)}”</p>`:''}
+      ${o._snippet?`<p class="hint">Found in the text: “${esc(o._snippet)}”</p>`+(dl.d&&parseD(dl.d)<today0()?'<p class="msg">This date has already passed. Check the advert.</p>':''):o._read?'<p class="msg">No deadline found. Check the advert and add it here.</p>':''}
       <label class="check"><input type="checkbox" id="f-dlest" ${dl.est?'checked':''}><span>This date is an estimate</span></label>
       <label class="check"><input type="checkbox" id="f-rolling" ${o.rolling?'checked':''}><span>Open now, no fixed deadline</span></label></div>
     <div class="field"><label for="f-url">Link</label><input type="url" id="f-url" value="${esc(o.url)}" placeholder="https://…"></div>

@@ -201,7 +201,12 @@ function withPosting(r, post){
    Always gives back a draft. If the site cannot be read, the draft comes from the address and `note` says why. */
 async function readLink(url){
   const base=fromUrl(url), ctl=new AbortController(), timer=setTimeout(()=>ctl.abort(),25000);
-  const get=h=>fetch('https://r.jina.ai/'+url,{signal:ctl.signal,credentials:'omit',referrerPolicy:'no-referrer',headers:h}).then(async r=>{ if(!r.ok) throw new Error('HTTP '+r.status); return r.text(); });
+  const get=async(h,again)=>{
+    const r=await fetch('https://r.jina.ai/'+url,{signal:ctl.signal,credentials:'omit',referrerPolicy:'no-referrer',headers:h}).catch(e=>{ if(again||ctl.signal.aborted) throw e; return null; });
+    if(r&&r.ok) return r.text();
+    if(!again && (!r || r.status===429 || r.status>=500)){ await new Promise(k=>setTimeout(k,2500)); return get(h,true); }   // busy: try once more
+    throw new Error('HTTP '+(r?r.status:0));
+  };
   const fail=note=>({...base, note:base.role||/closed/.test(note)?note:'This site does not let the app read it. Write the name below, or add the advert’s text.'});
   try{
     // the second copy keeps the fact tables, where deadlines usually are

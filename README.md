@@ -7,6 +7,7 @@ A personal, installable web app (PWA) for tracking aviation jobs, funded PhDs, m
 Open the published URL (see below). On your phone, use your browser's **Add to Home Screen** to install it.
 
 - **Home**: the next date on your focus list, what is coming up, and your to-do list.
+- **Today** (on Home): a short daily plan. The main task shows the next thing to prepare for the focus application that closes soonest. Any one task makes the day count, and the goal is a number of days a week, so a missed day does not reset anything.
 - **List**: every opportunity in date order. Yellow dates are your focus list. Tap a row for the details, checklist, status and notes.
 - **Add**: paste a link or the full text of an advert. The app suggests the name, place, type and deadline, and you check them before saving. You can also fill everything in by hand or use a saved web page.
 - **Calendar**: every date, month by month.
@@ -66,6 +67,8 @@ Limits worth knowing: data on each device is stored unencrypted in the browser, 
 - `index.html` — the app shell
 - `styles.css` — styling (light + dark)
 - `data.js` — labels and the starting list (24 opportunities)
+- `daily.js` — the daily plan
+- `img/`, `make_art.py` — the apron artwork and the script that draws it
 - `reader.js` — reads adverts into draft fields
 - `app.js` — screens, saving, PIN and sync
 - `fonts/` — Overpass (SIL Open Font License)

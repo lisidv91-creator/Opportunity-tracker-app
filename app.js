@@ -10,7 +10,7 @@ let cryptoKey = null;                      // AES key in memory while unlocked
 const svg=(p,w)=>`<svg viewBox="0 0 24 24" width="${w||22}" height="${w||22}" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${p}</svg>`;
 const ICO={
   back:svg('<path d="M15 5l-7 7 7 7"/>'), chev:`<span class="chev">${svg('<path d="M9 6l6 6-6 6"/>',18)}</span>`,
-  arrow:svg('<path d="M5 12h14M13 6l6 6-6 6"/>',26), x:svg('<path d="M7 7l10 10M17 7L7 17"/>',18)
+  arrow:svg('<path d="M5 12h14M13 6l6 6-6 6"/>',26), x:svg('<path d="M7 7l10 10M17 7L7 17"/>',18), tick:svg('<path d="M5 12.5l4.5 4.5L19 7.5"/>',22)
 };
 
 /* ---------- storage ---------- */
@@ -158,20 +158,21 @@ function buildFilters(){
 /* ---------- a row: the date leads, like a departures board ---------- */
 function rowHtml(o, ev){
   const n=splitName(o.name), pr=progress(o), closed=!ev&&isClosed(o);
+  let mark='';   // apron markings: soon = red safety line, est = dashed waiting area, closed = red hatching
   const nd=ev ? {t:ev.dt.getTime(), days:daysTo(ev.dt), k:ev.label, est:ev.est, raw:ev.raw} : nextDate(o);
   let cell, when='', cls='';
   if(closed){ cell='<b class="w">Closed</b>'; }
-  else if(!nd){ cell='<b class="w">No date</b>'; }
+  else if(!nd){ cell='<b class="w">No date</b>'; mark=' est'; }
   else if(nd.now){ cell='<b class="w">Open</b>'; }
   else{
     const d=new Date(nd.t), raw=nd.raw||'';
     const monthOnly=raw.length===7;
     cell=monthOnly?`<b class="w">${MON[d.getMonth()]}</b><i>${d.getFullYear()}</i>`:`<b>${d.getDate()}</b><i>${MON[d.getMonth()]}</i>`;
-    cls=nd.days<=14?' soon':'';
+    cls=nd.days<=14?' soon':''; mark=(nd.days>=0&&nd.days<=14?' near':'')+(nd.est?' est':'');
     when=`<span class="when${cls}">${esc(lab(nd.k))} ${nd.est?'expected ':''}${inDays(nd.days)}</span>`;
   }
   const st=o.status&&o.status!=='Not started'?`<span class="tag st-${o.status.toLowerCase().replace(/\s/g,'')}">${esc(o.status)}</span>`:'';
-  return `<button class="row${o.focus?' focus':''}${closed?' closed':''}${flashId===o.id&&!ev?' flash':''}" data-open="${esc(o.id)}" type="button">
+  return `<button class="row${o.focus?' focus':''}${closed?' closed':''}${mark}${flashId===o.id&&!ev?' flash':''}" data-open="${esc(o.id)}" type="button">
     <span class="datecell">${cell}</span>
     <span class="rowmain">
       <strong>${esc(n.org||n.role)}</strong>
@@ -253,7 +254,7 @@ function renderDetail(fresh){
       ${bullets('How it fits you',o.fit)}
       <section>
         <h3>What you need to send${pr.n?` <span class="dim">${pr.c} of ${pr.n} ready</span>`:''}</h3>
-        ${pr.n?`<div class="bar" aria-hidden="true"><i style="width:${pr.pct}%"></i></div>`:''}
+        ${pr.n?`<div class="taxi${pr.pct===100?' parked':''}" aria-hidden="true"><img src="img/aircraft.svg" alt="" style="left:calc((100% - 74px) * ${pr.pct/100})"><i></i></div>`:''}
         <ul class="checks">
           ${o.reqs.map((r,i)=>`<li class="${r.done?'done':''}"><label><input type="checkbox" data-check="${esc(o.id)}" data-i="${i}" ${r.done?'checked':''}><span>${esc(r.t)}</span></label>
             <button class="x" data-delreq="${esc(o.id)}" data-i="${i}" type="button" aria-label="Remove ${esc(r.t)}">${ICO.x}</button></li>`).join('')}
@@ -273,8 +274,9 @@ function renderDetail(fresh){
 /* ---------- events (delegated) ---------- */
 document.addEventListener('change', e=>{
   const t=e.target;
-  if(t.dataset.check!==undefined){
-    const o=findItem(t.dataset.check); if(o){ o.reqs[+t.dataset.i].done=t.checked; commit(); render(); }
+  if(t.dataset.daily!==undefined){ markDaily(t.dataset.daily,t.checked); commit(); renderHome(); }
+  else if(t.dataset.check!==undefined){
+    const o=findItem(t.dataset.check); if(o){ o.reqs[+t.dataset.i].done=t.checked; if(t.checked) markDaily('step',true); commit(); render(); }
   }else if(t.dataset.status!==undefined){
     const o=findItem(t.dataset.status); if(o){ o.status=t.value; commit(); render(); }
   }
@@ -299,6 +301,8 @@ document.addEventListener('click', e=>{
   else if(d.clear!==undefined) clearFilters();
   else if(d.add!==undefined) openAdd();
   else if(d.goCal!==undefined) setView('calendar');
+  else if(d.plan!==undefined) openPlan();
+  else if(d.skip!==undefined){ daily().skip=(daily().skip||0)+1; commit(); renderHome(); }
   else if(d.focus!==undefined){ const o=findItem(d.focus); if(o){ o.focus=!o.focus; commit(); render(); } }
   else if(d.addreq!==undefined) addReq(d.addreq);
   else if(d.delreq!==undefined){ const o=findItem(d.delreq); if(o){ o.reqs.splice(+d.i,1); commit(); render(); } }
@@ -464,6 +468,7 @@ function openForm(existing, asNew){
     if(isNew){
       id=uid();
       state.items.push({id, ...payload, reqs:reqs.map(t=>({t,done:false})), status:'Not started', notes:'', custom:true, addedAt:Date.now()});
+      markDaily('find',true);
     }else{
       const was=o.reqs||[];
       Object.assign(o, payload);
@@ -522,7 +527,7 @@ function importData(file){
 }
 function resetSeed(){
   if(confirm('Reset to the original 24 opportunities? Your current items and ticks will be replaced.')){
-    state={v:2, seedV:SEED_V, items:seedItems(), todos:(state.todos||[]), updatedAt:Date.now()}; save();
+    state={v:2, seedV:SEED_V, items:seedItems(), todos:(state.todos||[]), daily:state.daily, updatedAt:Date.now()}; save();
     if(window.Sync) Sync.schedulePush(state);
     buildFilters(); setView(currentView); toast('Reset');
   }
@@ -772,19 +777,20 @@ function renderHome(){
   const todos=state.todos||[];
   const applied=state.items.filter(o=>['Applied','Interview','Offer'].includes(o.status)).length;
   const typed=document.getElementById('todo-input'), draft=typed?typed.value:'';
+  const left=sign?daysTo(sign.dt):0;
   el.innerHTML=`
     <h1>${greet}, Lisi</h1>
     <p class="lede">${longDate(now)}. ${state.items.length} saved, ${state.items.filter(o=>o.focus).length} in focus, ${applied} applied.</p>
-    ${sign?`<button class="sign" data-open="${esc(sign.o.id)}" type="button">
+    ${sign?`<button class="stand" data-open="${esc(sign.o.id)}" type="button">
+      <span class="approach" aria-hidden="true" style="--far:${Math.min(left,60)/60}">
+        <img src="img/aircraft.svg" alt=""><span class="standbox"><b>${left}</b><i>${left===1?'day':'days'}</i></span>
+      </span>
       <span class="signmain">${esc(signText(sign))}</span>
       <span class="signsub">${esc(splitName(sign.o.name).org?splitName(sign.o.name).role:'')}</span>
       <span class="signfoot"><span>${sign.raw.length>7?longDate(sign.dt):fmt(sign.raw)}${sign.est?', estimated':''}</span>${ICO.arrow}</span>
-    </button>`:`<div class="sign quiet"><span class="signmain">No dates ahead</span><span class="signsub">Add an opportunity with a deadline and it will show here.</span></div>`}
+    </button>`:`<div class="stand"><span class="signmain">No dates ahead</span><span class="signsub">Add an opportunity with a deadline and it will show here.</span></div>`}
     <div class="homegrid">
-      <section>
-        <div class="sechead"><h2>Coming up</h2><button class="link" data-go-cal type="button">See calendar</button></div>
-        ${up.length?`<div class="rows">${up.map(e=>rowHtml(e.o,e)).join('')}</div>`:'<p class="hint">Nothing else is dated yet.</p>'}
-      </section>
+      <div class="homecol">${dailyHtml()}
       <section>
         <div class="sechead"><h2>To do</h2></div>
         <div class="inline"><input type="text" id="todo-input" placeholder="Next step" aria-label="Next step" autocomplete="off" value="${esc(draft)}"><button class="btn" id="todo-add" type="button">Add</button></div>
@@ -793,6 +799,11 @@ function renderHome(){
             <button class="x" data-todo-del="${esc(t.id)}" type="button" aria-label="Delete ${esc(t.text)}">${ICO.x}</button></li>`).join('')}
         </ul>
         ${todos.length?'':'<p class="hint">Write the next thing you have to do, such as “Email RSM about the English test”.</p>'}
+      </section>
+      </div>
+      <section>
+        <div class="sechead"><h2>Coming up</h2><button class="link" data-go-cal type="button">See calendar</button></div>
+        ${up.length?`<div class="rows">${up.map(e=>rowHtml(e.o,e)).join('')}</div>`:'<p class="hint">Nothing else is dated yet.</p>'}
       </section>
     </div>`;
 }
@@ -826,11 +837,12 @@ function renderCalendar(){
   }
   const shown=calSelected?evs.filter(e=>e.day===calSelected):evs;
   el.innerHTML=`
-    <div class="calhead"><h1>${MONTH_NAMES[m]} ${y}</h1><div>
-      <button class="iconbtn" id="cal-prev" type="button" aria-label="Previous month">${ICO.back}</button>
-      <button class="iconbtn flip" id="cal-next" type="button" aria-label="Next month">${ICO.back}</button></div></div>
+    <header class="head"><h1>${MONTH_NAMES[m]} ${y}</h1></header>
     <div class="calwrap">
-      <div class="calgrid">${['Mon','Tue','Wed','Thu','Fri','Sat','Sun'].map(x=>`<span class="dow">${x}</span>`).join('')}${cells}</div>
+      <div class="calsheet">
+        <div class="calnav"><button class="iconbtn" id="cal-prev" type="button" aria-label="Previous month">${ICO.back}</button><strong>${MONTH_NAMES[m]}</strong><button class="iconbtn flip" id="cal-next" type="button" aria-label="Next month">${ICO.back}</button></div>
+        <div class="calgrid">${['Mon','Tue','Wed','Thu','Fri','Sat','Sun'].map(x=>`<span class="dow">${x}</span>`).join('')}${cells}</div>
+      </div>
       <section>
         <div class="sechead"><h2>${calSelected?longDate(new Date(y,m,calSelected)):'Dates this month'}</h2>${calSelected?'<button class="link" data-day="0" type="button">Show whole month</button>':''}</div>
         ${shown.length?`<div class="rows">${shown.map(e=>e.dt<now?rowHtml(e.o,e).replace(/<span class="when.*?<\/span>/,`<span class="when">${esc(e.label)} passed</span>`):rowHtml(e.o,e)).join('')}</div>`:`<p class="hint">No dates in ${MONTH_NAMES[m]}.</p>`}
@@ -890,6 +902,8 @@ function initApp(){
       onStatus: (st,email)=>updateSyncBtn(st,email)
     });
     document.addEventListener('visibilitychange', ()=>{ if(!document.hidden && window.Sync) Sync.pull(); });
+    let shownDay=dkey(today0());
+    document.addEventListener('visibilitychange', ()=>{ const k=dkey(today0()); if(!document.hidden && k!==shownDay){ shownDay=k; if(currentView==='home') renderHome(); } });
   }
 
   /* the "Save to Tracker" bookmark */

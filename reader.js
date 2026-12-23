@@ -235,7 +235,7 @@ function sharedName(t, r){
   if(r.org && r.role) return r;
   const v=t.replace(/https?:\/\/\S+/g,' ').replace(/\s+/g,' ').trim();
   const m=v.match(/\b(?:job|role|position|vacancy|empleo|oferta|puesto|vacante|vacature|baan|stelle|job-?anzeige)\b[^:]{0,20}?\b(?:at|en|de|bij|bei)\s+([^:]{2,60}):\s*(.{3,120})$/i);
-  if(m){ r.org=r.org||m[1].trim(); r.role=r.role||m[2].trim(); }
+  if(m){ r.org=r.org||m[1].trim().replace(/^(?:empleo|trabajo|job|work)\s+(?:en|at)\s+/i,''); r.role=r.role||m[2].trim(); }
   else if(v.length>=5 && v.length<=140 && !r.role){ const n=nameParts(v); r.role=n.role; r.org=r.org||n.org; }
   if(r.role && r.type==='job-nl'){ const p=placeIn(r.role); r.type=guessType(r.role,'',p&&p.country); }
   if(r.note && r.role) r.note=r.note.replace('Write the name below, or add the advert’s text.','Check the name and add the deadline.');

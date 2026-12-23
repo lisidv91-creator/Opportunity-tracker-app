@@ -164,7 +164,7 @@ const SEED_DETAILS={
   nlsponsor:{about:'The parallel route: a Dutch job that leads to a highly skilled migrant permit. From 1 January 2027 the reduced salary criterion is €3,241 gross a month, excluding holiday pay.',
     fit:['Operations, coordination and analyst roles in aviation or logistics','Roles that need Spanish and English'],
     eligibility:['The employer must be an IND-recognised sponsor','The reduced criterion applies when the permit is requested during the orientation year'],
-    tips:['Skip roles that need a VGB security clearance','Add each real vacancy as its own card with “+ From link”']}
+    tips:['Skip roles that need a VGB security clearance','Add each real vacancy with the Add button']}
 };
 
 /* Focus list + fit notes for two opportunities that were already in the app. */

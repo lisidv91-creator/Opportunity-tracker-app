@@ -28,7 +28,7 @@ function firstDate(s){
   const year=(y,mo,d)=>{ if(y) return +y; const n=new Date(), t=new Date(n.getFullYear(),n.getMonth(),n.getDate()); return new Date(t.getFullYear(),mo-1,d)<t?t.getFullYear()+1:t.getFullYear(); };
   const run=(re,fn)=>{ let m; const r=new RegExp(re,'gi'); while((m=r.exec(s))){ const iso=fn(m); if(iso){ found.push([m.index,iso]); break; } } };
   run('(\\d{4})-(\\d{1,2})-(\\d{1,2})',m=>toISO(+m[1],+m[2],+m[3]));
-  run('(\\d{1,2})[\\/.](\\d{1,2})[\\/.](\\d{4})',m=>toISO(+m[3],+m[2],+m[1]));
+  run('(\\d{1,2})[\\/.](\\d{1,2})[\\/.](\\d{4})',m=>toISO(+m[3],+m[2],+m[1])||toISO(+m[3],+m[1],+m[2]));
   run('(\\d{1,2})(?:st|nd|rd|th|\\.)?\\s*(?:de\\s+|of\\s+)?'+W+',?\\s*(?:de\\s+|del\\s+)?(\\d{4})?',m=>{ const mo=MONTHS[m[2].toLowerCase()]; return mo?toISO(year(m[3],mo,+m[1]),mo,+m[1]):''; });
   run(W+'\\s+(\\d{1,2})(?!\\d)(?:st|nd|rd|th)?,?\\s*(\\d{4})?',m=>{ const mo=MONTHS[m[1].toLowerCase()]; return mo?toISO(year(m[3],mo,+m[2]),mo,+m[2]):''; });
   found.sort((a,b)=>a[0]-b[0]);
@@ -100,7 +100,7 @@ const SITES=/^(linkedin|indeed(\.\w+)*|glassdoor|academictransfer|euraxess|jobbn
 
 // "Role - Organisation | Site", "Role at Organisation", "Organisation hiring Role in Place"
 function nameParts(raw){
-  let s=(raw||'').replace(/\s+/g,' ').trim(), org='', role='';
+  let s=(raw||'').replace(/\s+/g,' ').replace(/^\(\d+\+?\)\s*/,'').trim(), org='', role='';
   let m=s.match(/^(.+?) (?:is )?hiring (.+?)(?: in (.+?))?(?:\s*\|.*)?$/i);
   if(m) return {org:m[1],role:m[2]};
   let parts=s.split(/\s+[|–—-]\s+|\s*\|\s*/).map(x=>x.trim()).filter(x=>x&&!SITES.test(x));
@@ -113,13 +113,47 @@ function nameParts(raw){
 }
 function placeOnly(p){ const f=placeIn(p); return !!f && p.split(/[\s,]+/).length<=3 && !/university|universit|school|institute|airport/i.test(p); }
 
+// JobPosting data (schema.org) that many job pages publish for search engines
+function readPosting(j){
+  if(typeof j==='string'){ try{ j=JSON.parse(j); }catch(e){ return null; } }
+  const list=[].concat(j&&j['@graph']?j['@graph']:j||[]), p=list.find(x=>x&&[].concat(x['@type']).includes('JobPosting'));
+  if(!p) return null;
+  const str=v=>typeof v==='string'?v.replace(/\s+/g,' ').trim():'';
+  const a=[].concat(p.jobLocation||[])[0], ad=(a&&a.address)||{}, country=str(ad.addressCountry&&ad.addressCountry.name||ad.addressCountry);
+  let place=[str(ad.addressLocality), country].filter(Boolean).join(', ');
+  if(/^[A-Z]{2}$/.test(country)){ try{ place=[str(ad.addressLocality), new Intl.DisplayNames(['en'],{type:'region'}).of(country)].filter(Boolean).join(', '); }catch(e){} }
+  const d=(str(p.validThrough).match(/^\d{4}-\d{2}-\d{2}/)||[''])[0];
+  return {role:str(p.title), org:str(p.hiringOrganization&&p.hiringOrganization.name||p.hiringOrganization), loc:place, dateISO:d};
+}
+
+// What the address itself says, for sites that let nobody read the page
+const JUNK_HOST=/^(www\d*|careers?|jobs?|vacanc(?:y|ies)|vacatures?|werkenbij|recruit(?:ing|ment)?|apply|en|nl|de|es|boards|hire|join|work|my)$/i;
+const TLD={nl:'Netherlands',be:'Belgium',de:'Germany',es:'Spain',fr:'France',it:'Italy',pt:'Portugal',dk:'Denmark',no:'Norway',se:'Sweden',fi:'Finland',ie:'Ireland',at:'Austria',ch:'Switzerland',lu:'Luxembourg',pl:'Poland',cz:'Czechia',hu:'Hungary'};
+function fromUrl(url){
+  let u; try{ u=new URL(url); }catch(e){ return {}; }
+  const host=u.hostname.toLowerCase().split('.'), segs=u.pathname.split('/').map(x=>{ try{ return decodeURIComponent(x); }catch(e){ return x; } }).filter(Boolean);
+  const nice=t=>t.replace(/[-_+]+/g,' ').replace(/\s+/g,' ').trim().split(' ').map(w=>/^(of|and|in|for|the|at|de|van|en|y|la|el|del|m|f|d)$/i.test(w)?w.toLowerCase():/^(phd|it|hr|klm|tui|eu|uk|ai|ux|ui|rsm|cbs|sas|dhl|ups)$/i.test(w)?(/^phd$/i.test(w)?'PhD':w.toUpperCase()):w[0].toUpperCase()+w.slice(1)).join(' ').replace(/^./,c=>c.toUpperCase());
+  let org='', board=/(^|\.)(lnkd|bit|t|goo|linkedin|indeed|glassdoor|academictransfer|euraxess|jobbnorge|magnet|findaphd|phdfinder|monster|stepstone|infojobs|nationalevacaturebank|jobbird|jobs|europa)\./.test(u.hostname+'.');
+  if(/(greenhouse\.io|lever\.co|smartrecruiters\.com|workable\.com|ashbyhq\.com)$/.test(u.hostname)) org=nice(segs[0]||'');
+  else if(!board){ const base=host.slice(0,-1).filter(h=>!JUNK_HOST.test(h)&&!/^(co|com|ac|org|wd\d+|myworkdayjobs|recruitee|homerun|teamtailor|personio|workday)$/.test(h)); org=base.length?nice(base[0].replace(/(.{3,})group$/,'$1')):''; }
+  if(org.length<=4 && !/ /.test(org)) org=org.toUpperCase();
+  const slug=segs.map(x=>x.replace(/\.(html?|php|aspx)$/i,'').replace(/[-_]?(?:JR|REQ|R|ID)?[-_]?\d{4,}$/i,'')).filter(x=>/[a-z]{3}.*[-_+ ].*[a-z]/i.test(x)&&!/^[a-f0-9-]{20,}$/i.test(x));
+  let role=slug.filter(x=>ROLE_WORDS.test(x.replace(/[-_+]/g,' '))).pop()||slug.sort((a,b)=>b.length-a.length)[0]||'';
+  const li=/linkedin\./.test(u.hostname)&&role.match(/^(.+)-at-(.+)$/); if(li){ role=li[1]; org=nice(li[2]); }
+  role=role?nice(role):'';
+  if(org && role.toLowerCase().startsWith(org.toLowerCase()+' ')) role=nice(role.slice(org.length+1));
+  const country=TLD[host[host.length-1]]||'', p=placeIn(role.replace(/-/g,' '));
+  return {org, role, name:org&&role?org+' — '+role:(org||role), loc:p?(p.city?p.city+', ':'')+p.country:country, type:guessType(role,'',p?p.country:country), url};
+}
+
 function readAdvert(input, url){
-  let title='', about='', site='', text=input, link=url||'';
+  let title='', about='', site='', text=input, link=url||'', post=null;
   if(/<(html|head|body|meta|title|div|p)\b/i.test(input)){
     const doc=new DOMParser().parseFromString(input,'text/html');
     const meta=n=>{ const e=doc.querySelector(`meta[property="${n}"],meta[name="${n}"]`); return e?(e.getAttribute('content')||'').trim():''; };
     title=meta('og:title')||(doc.title||'').trim(); about=meta('description')||meta('og:description'); site=meta('og:site_name');
     const can=doc.querySelector('link[rel=canonical]'); link=link||meta('og:url')||(can?can.getAttribute('href'):'')||'';
+    doc.querySelectorAll('script[type="application/ld+json"]').forEach(e=>{ post=post||readPosting(e.textContent); });
     doc.querySelectorAll('script,style,noscript').forEach(e=>e.remove());
     doc.querySelectorAll('br,p,div,li,h1,h2,h3,h4,tr,dt,dd').forEach(e=>e.append('\n'));
     text=doc.body?doc.body.textContent:'';
@@ -145,22 +179,87 @@ function readAdvert(input, url){
     if(near) org=near.split(/\s*[·•]\s*/)[0];
   }
   if(!org) org=orgInText(lines.join('\n').slice(0,2500));
+  if(/^(?:the )?(?:department|faculty|school|section|institute) of\b/i.test(org)) org=orgInText(lines.join('\n').slice(0,2500))||org;
   if(org && role && org.toLowerCase()===role.toLowerCase()) org='';
   const flat=lines.join('\n'), dl=extractDeadline(flat);
   const stated=labelled(/^(?:location|place of work|where|locatie|standplaats|ubicaci[oó]n|lugar|standort|arbeitsort)\s*(?::\s*(.*))?$/i);
   const p=(stated&&placeIn(stated))||placeIn(title+' '+org)||placeIn(flat.slice(0,3000));
-  return { name:org&&role?org+' — '+role:(org||role), url:link, about:about.slice(0,400),
-    loc:p?(p.city?p.city+', ':'')+p.country:(stated||''), type:guessType(title,flat,p&&p.country), dateISO:dl?dl.iso:'', snippet:dl?dl.snippet:'' };
+  const out={ org, role, url:link, about:about.slice(0,400), loc:p?(p.city?p.city+', ':'')+p.country:(stated||''), type:guessType(title,flat,p&&p.country), dateISO:dl?dl.iso:'', snippet:dl?dl.snippet:'' };
+  return withPosting(out, post);
+}
+function withPosting(r, post){
+  if(post){
+    r.role=post.role||r.role; r.org=post.org||r.org; r.loc=post.loc||r.loc;
+    if(post.loc && /^job/.test(r.type)) r.type=/Netherlands|Nederland/i.test(post.loc)?'job-nl':'job-eu';
+    if(!r.dateISO && post.dateISO){ r.dateISO=post.dateISO; r.snippet='closing date published by the site'; }
+  }
+  r.name=r.org&&r.role?r.org+' — '+r.role:(r.org||r.role);
+  return r;
 }
 
-/* A browser cannot open another site's page directly, so a public reader does it. It receives only the link. */
-async function fetchAdvert(url){
-  const ctl=new AbortController(), timer=setTimeout(()=>ctl.abort(),25000);
+/* A browser cannot open another site's page directly, so a public reader does it. It receives only the link.
+   Always gives back a draft. If the site cannot be read, the draft comes from the address and `note` says why. */
+async function readLink(url){
+  const base=fromUrl(url), ctl=new AbortController(), timer=setTimeout(()=>ctl.abort(),25000);
+  const get=h=>fetch('https://r.jina.ai/'+url,{signal:ctl.signal,credentials:'omit',referrerPolicy:'no-referrer',headers:h}).then(async r=>{ if(!r.ok) throw new Error('HTTP '+r.status); return r.text(); });
+  const fail=note=>({...base, note:base.role||/closed/.test(note)?note:'This site does not let the app read it. Write the name below, or add the advert’s text.'});
   try{
-    const r=await fetch('https://r.jina.ai/'+url,{signal:ctl.signal,credentials:'omit',referrerPolicy:'no-referrer'});
-    if(!r.ok) throw new Error('HTTP '+r.status);
-    const t=await r.text();
-    if(t.length<200 || /Warning: Target URL returned error (4|5)\d\d/i.test(t) || /^Title:\s*(just a moment|attention required|access denied|sign (in|up)|log ?in)/im.test(t)) throw new Error('blocked');
-    return t;
+    // the second copy keeps the fact tables, where deadlines usually are
+    const [a,b]=await Promise.allSettled([get({}), get({'X-Return-Format':'text'})]);
+    if(a.status!=='fulfilled') return fail('This site does not let the app read it, so only the link was used. Check the name and add the deadline.');
+    const t=a.value, code=(t.match(/^Warning: Target URL returned error (\d+)/m)||[])[1];
+    if(code==='404'||code==='410') return fail('The site says this page no longer exists. The vacancy may have closed.');
+    if(code || t.length<200 || /^Title:\s*(just a moment|attention required|access (?:denied|restricted)|sign (?:in|up)|log ?in|security check|are you a robot|vérification)/im.test(t))
+      return fail('This site does not let the app read it, so only the link was used. Check the name and add the deadline.');
+    const fin=(t.match(/^Final URL:\s*(\S+)/m)||[])[1];
+    if(fin){ try{ if(new URL(fin).pathname.length<new URL(url).pathname.length*0.6) return fail('The link now leads to a general page. The vacancy may have closed.'); }catch(e){} }
+    const r=readAdvert(t,url);
+    if(b.status==='fulfilled'){
+      const lines=b.value.split(/\n+/).map(l=>l.replace(/\s+/g,' ').trim()).filter(Boolean).join('\n');
+      if(!r.dateISO){ const d=extractDeadline(lines); if(d){ r.dateISO=d.iso; r.snippet=d.snippet; } }
+    }
+    r.org=r.org||base.org||''; r.role=r.role||base.role||''; r.loc=r.loc||base.loc||'';
+    return withPosting(r,null);
+  }catch(e){
+    return fail(navigator.onLine===false?'You are offline, so only the link was used. Add the rest now or later.':'The page could not be read, so only the link was used. Check the name and add the deadline.');
   }finally{ clearTimeout(timer); }
+}
+
+// A link on its own, or with the short message that apps add when sharing
+function linkIn(t){
+  const v=(t||'').trim(), m=v.match(/https?:\/\/[^\s<>"]+/i);
+  return m && v.length-m[0].length<260 ? m[0].replace(/[).,;]+$/,'') : '';
+}
+// "Check out this job at KLM: Pricing Analyst https://…"
+function sharedName(t, r){
+  if(r.org && r.role) return r;
+  const v=t.replace(/https?:\/\/\S+/g,' ').replace(/\s+/g,' ').trim();
+  const m=v.match(/\b(?:job|role|position|vacancy|empleo|oferta|puesto|vacante|vacature|baan|stelle|job-?anzeige)\b[^:]{0,20}?\b(?:at|en|de|bij|bei)\s+([^:]{2,60}):\s*(.{3,120})$/i);
+  if(m){ r.org=r.org||m[1].trim(); r.role=r.role||m[2].trim(); }
+  else if(v.length>=5 && v.length<=140 && !r.role){ const n=nameParts(v); r.role=n.role; r.org=r.org||n.org; }
+  if(r.role && r.type==='job-nl'){ const p=placeIn(r.role); r.type=guessType(r.role,'',p&&p.country); }
+  if(r.note && r.role) r.note=r.note.replace('Write the name below, or add the advert’s text.','Check the name and add the deadline.');
+  return withPosting(r,null);
+}
+
+/* The "Save to Tracker" bookmark: reads the page she is looking at, in her own browser, and opens the app with it.
+   The text travels after the # in the address, which is never sent to a server. */
+function bookmarkCode(app){
+  const f=function(APP){
+    var d=document, q=function(s){return d.querySelector(s)}, sel=String(getSelection()), u=location.href, j='';
+    var m=u.match(/linkedin\.com\/jobs.*[?&]currentJobId=(\d+)/); if(m) u='https://www.linkedin.com/jobs/view/'+m[1]+'/';
+    d.querySelectorAll('script[type="application/ld+json"]').forEach(function(e){ if(!j && /JobPosting/.test(e.textContent)) j=e.textContent.slice(0,40000); });
+    var box=q('.jobs-search__job-details')||q('.jobs-details')||q('#jobsearch-ViewjobPaneWrapper')||q('main')||d.body;
+    var h=box.querySelector('h1')||q('h1');
+    open(APP+'#add='+encodeURIComponent(JSON.stringify({u:u.split('#')[0],t:d.title,h:h?h.innerText:'',x:(sel.length>200?sel:box.innerText).slice(0,15000),j:j})),'_blank');
+  };
+  return 'javascript:'+encodeURIComponent('('+f.toString().replace(/\n\s*/g,' ')+')('+JSON.stringify(app)+')');
+}
+function readBookmark(hash){
+  let p; try{ p=JSON.parse(decodeURIComponent(hash.replace(/^#add=/,''))); }catch(e){ return null; }
+  const s=v=>typeof v==='string'?v:'', url=/^https?:/.test(s(p.u))?p.u:'', base=fromUrl(url);
+  const r=readAdvert(s(p.t).replace(/^\(\d+\+?\)\s*/,'')+'\n'+s(p.x), url), h=s(p.h).replace(/\s+/g,' ').trim();
+  const n=nameParts(s(p.t)); if(n.org) r.org=n.org; if(h && h.length<140 && !NOISE.test(h)){ const hp=nameParts(h); r.role=hp.role; if(hp.org) r.org=hp.org; }
+  r.org=r.org||base.org||''; r.loc=r.loc||base.loc||''; r.about='';
+  return withPosting(r, readPosting(s(p.j).slice(0,50000)));
 }

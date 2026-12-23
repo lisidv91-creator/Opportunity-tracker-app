@@ -26,6 +26,11 @@ h1,h2,h3,p,ul,dl,dd{margin:0}
 h1{font-size:34px;line-height:1.1;font-weight:800;letter-spacing:-.02em}
 .lede{color:var(--slate);margin-top:8px}
 .hint{color:var(--slate);font-size:15px}
+.note{margin-bottom:16px;padding:12px 14px 9px;background:var(--fog);border-radius:4px;font-weight:600}
+.note{display:grid;gap:10px;justify-items:start}#f-pastebox{display:grid;gap:10px;width:100%;font-weight:400}.pastebtn{margin-bottom:10px}
+@media (hover:hover) and (pointer:fine){.phone{display:none!important}}
+@media (hover:none),(pointer:coarse){.desk{display:none!important}}
+.bm{margin:36px 0 28px;display:grid;gap:12px;justify-items:start;max-width:60ch}.bm h2{font-size:22px;font-weight:750}.bm .btn{cursor:grab}
 .hint.lead{margin-bottom:16px}
 .settings+.hint{margin-top:18px}
 

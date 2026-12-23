@@ -16,7 +16,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="Tracker">
 <link rel="preload" href="fonts/overpass-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="styles.css?v=14">
+<link rel="stylesheet" href="styles.css?v=16">
 </head>
 <body>
 <main class="wrap">
@@ -49,6 +49,18 @@
       <div class="set"><span><strong>Restore</strong><span class="role">Replace this list with a saved copy.</span></span><label class="btn" for="importInput">Choose file</label><input id="importInput" class="sr" type="file" accept="application/json,.json"></div>
       <div class="set"><span><strong>Start again</strong><span class="role">Go back to the original list. Your changes are removed.</span></span><button class="btn danger" id="resetBtn" type="button">Reset</button></div>
     </div>
+    <section class="bm phone">
+      <h2>Add from your phone</h2>
+      <p>In LinkedIn, Chrome or any app, open the vacancy, tap Share and choose Tracker. It opens here with the details to check.</p>
+      <p>Some sites, such as LinkedIn and KLM, hide the advert from the app. For those, copy the advert’s text and tap “Add the advert’s text”.</p>
+      <p class="hint">Tracker appears in the Share menu only if the app is installed from Chrome. If it is missing, remove the app’s icon, open the page in Chrome and choose Install app. Download a backup first.</p>
+    </section>
+    <section class="bm desk">
+      <h2>Save from any page</h2>
+      <p>On a computer, this button reads the advert you have open, including LinkedIn, Indeed and KLM. Drag it to your bookmarks bar once. Then open an advert and click it.</p>
+      <a class="btn" id="bookmark" href="#">Save to Tracker</a>
+      <p class="hint">If you can’t see the bookmarks bar, press Ctrl+Shift+B, or ⌘+Shift+B on a Mac.</p>
+    </section>
     <p class="hint">“Expected” dates are estimates from last year’s call. Check them on the official page. Reminders are sent by Claude, not by this app.</p>
   </section>
 </main>
@@ -65,9 +77,9 @@
 
 <script src="vendor/supabase.js"></script>
 <script src="config.js"></script>
-<script src="sync.js?v=14"></script>
-<script src="data.js?v=14"></script>
-<script src="reader.js?v=14"></script>
-<script src="app.js?v=14"></script>
+<script src="sync.js?v=16"></script>
+<script src="data.js?v=16"></script>
+<script src="reader.js?v=16"></script>
+<script src="app.js?v=16"></script>
 </body>
 </html>

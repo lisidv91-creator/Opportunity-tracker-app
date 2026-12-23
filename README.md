@@ -12,7 +12,7 @@ Open the published URL (see below). On your phone, use your browser's **Add to H
 - **Calendar**: every date, month by month.
 - **Settings**: sync, PIN lock, backup, restore and reset.
 
-A browser cannot open another website's page directly, so links are read through [Jina Reader](https://jina.ai/reader/), an outside service that receives only the link. LinkedIn and Indeed usually block it: paste the advert's text instead, which stays on your device. On Android, an installed copy also appears in the phone's Share menu.
+A browser cannot open another website's page directly, so links are read through [Jina Reader](https://jina.ai/reader/), an outside service that receives only the link. Some sites (LinkedIn, Indeed, KLM) block it; the app then fills in what the address says. For those, use the **Save to Tracker** bookmark in Settings, which reads the page in your own browser, or paste the advert's text. Neither sends the text anywhere. On Android, an installed copy also appears in the phone's Share menu.
 
 ## 1. Publish it for free (GitHub Pages)
 

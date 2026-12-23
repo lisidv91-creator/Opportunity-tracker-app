@@ -332,6 +332,7 @@ function sheet(title, body){
 function openAdd(prefill){
   const ov=sheet('Add an opportunity',`
     <div class="field"><label for="a-in">Paste the link, or all the text of the advert</label>
+      <button class="btn small pastebtn" id="a-paste" type="button">Paste what I copied</button>
       <textarea id="a-in" rows="6" placeholder="https://… or the advert's text">${esc(prefill||'')}</textarea></div>
     <p class="hint" id="a-hint"></p>
     <p class="msg" id="a-msg" role="status"></p>
@@ -342,18 +343,19 @@ function openAdd(prefill){
     </div>
     <label class="filelink">Use a saved web page instead<input type="file" id="a-file" accept=".html,.htm,.txt,text/html,text/plain" class="sr"></label>`);
   const $=s=>ov.querySelector(s), box=$('#a-in'), msg=$('#a-msg'), read=$('#a-read');
-  const onlyLink=()=>{ const v=box.value.trim(); return /^https?:\/\/\S+$/i.test(v)?v:''; };
+  const onlyLink=()=>linkIn(box.value);
   const hint=()=>{
     const u=onlyLink();
     $('#a-hint').textContent = u
-      ? (/linkedin\.|indeed\./i.test(u) ? 'LinkedIn and Indeed usually block readers. If this fails, copy the advert’s text and paste it here.'
+      ? (/linkedin\.|indeed\.|klm\./i.test(u) ? 'LinkedIn, Indeed and KLM block link readers. You can add the advert’s text on the next screen.'
         : 'The link is read by Jina Reader, an outside service that sees only this link.')
       : 'The app looks for the name, place, type and deadline. You check them before saving.';
   };
   box.addEventListener('input',()=>{ msg.textContent=''; hint(); }); hint();
   const next=(res,url)=>{ ov.remove(); openForm(draftFrom(res,url), true); };
+  $('#a-paste').onclick=async()=>{ const t=await clip(); if(t){ box.value=t; msg.textContent=''; hint(); $('#a-read').focus(); } else { msg.textContent='Hold your finger on the box and choose Paste.'; box.focus(); } };
   $('#a-cancel').onclick=()=>ov.remove();
-  $('#a-hand').onclick=()=>next(null, onlyLink());
+  $('#a-hand').onclick=()=>{ const u=onlyLink(); next(u?{...sharedName(box.value,fromUrl(u)),note:'Only the link was used. Check the name and add the deadline.'}:null, u); };
   $('#a-file').onchange=async e=>{ const f=e.target.files[0]; if(!f) return; try{ next(readAdvert(await f.text(),''),''); }catch(err){ msg.textContent='That file could not be read. Paste the text instead.'; } };
   read.onclick=async()=>{
     const v=box.value.trim(), u=onlyLink();
@@ -361,22 +363,19 @@ function openAdd(prefill){
     if(!u){ next(readAdvert(v,''),''); return; }
     const dup=state.items.find(o=>o.url && o.url.replace(/\/$/,'')===u.replace(/\/$/,''));
     if(dup){ ov.remove(); setView('list'); openDetail(dup.id); toast('Already in your list'); return; }
-    read.disabled=true; msg.textContent='Reading the page. This can take up to 20 seconds.';
-    try{ const txt=await fetchAdvert(u); if(!ov.isConnected) return; next(readAdvert(txt,u),u); }
-    catch(err){
-      if(!ov.isConnected) return;
-      read.disabled=false;
-      msg.textContent='That site did not let the page be read. Paste the advert’s text here, or choose “Fill in by hand” to keep just the link.';
-    }
+    read.disabled=true; msg.className='hint'; msg.textContent='Reading the page. This can take up to 25 seconds.';
+    const r=sharedName(v, await readLink(u));
+    if(ov.isConnected) next(r,u);
   };
   box.focus();
 }
+async function clip(){ try{ return (await navigator.clipboard.readText()).trim(); }catch(e){ return ''; } }
 function draftFrom(r,url){
   r=r||{};
   const u=r.url||url||'';
   return { id:'', name:r.name||'', type:r.type||'job-nl', loc:r.loc||'', rtw:RTW_DEFAULT[r.type||'job-nl'], prio:'md', url:u, rolling:false, focus:false,
     dates:r.dateISO?[{k:'Deadline',d:r.dateISO,est:0}]:[], reqs:[], about:r.about||'', fit:[], eligibility:[], tips:[], status:'Not started', notes:'',
-    _read:!!(r.name||r.dateISO), _snippet:r.snippet||'' };
+    _read:!!(r.name||r.dateISO), _snippet:r.snippet||'', _note:r.note||'' };
 }
 
 /* ---------- add / edit form ---------- */
@@ -389,7 +388,10 @@ function openForm(existing, asNew){
   const opts=(obj,sel)=>Object.entries(obj).map(([k,v])=>`<option value="${k}" ${sel===k?'selected':''}>${v}</option>`).join('');
   const lines=(id,label,arr,cls,btn)=>`<fieldset class="field"><legend>${label}</legend><div id="${id}">${(arr||[]).map(x=>lineRow(cls,x)).join('')}</div><button class="btn small" data-addline="${id}" data-cls="${cls}" type="button">${btn}</button></fieldset>`;
   const ov=sheet(isNew?(o._read?'Check the details':'New opportunity'):'Edit opportunity',`
-    ${o._read?'<p class="hint lead">These were read from the advert. Correct anything that looks wrong.</p>':''}
+    ${o._note?`<div class="note"><p>${esc(o._note)}</p>
+      <button class="btn small" id="f-paste" type="button">Add the advert’s text</button>
+      <div id="f-pastebox" hidden><p class="hint">In the advert, hold your finger on the text, choose Select all, then Copy. Come back and paste it here.</p>
+        <textarea id="f-text" rows="4" aria-label="Text of the advert"></textarea><button class="btn small" id="f-use" type="button">Fill in from this text</button></div></div>`:o._read?'<p class="hint lead">These were read from the advert. Correct anything that looks wrong.</p>':''}
     <div class="field"><label for="f-org">Organisation</label><input type="text" id="f-org" value="${esc(n.org)}" placeholder="KLM" autocomplete="off"></div>
     <div class="field"><label for="f-role">Role or programme</label><input type="text" id="f-role" value="${esc(n.role)}" placeholder="Pricing Analyst" autocomplete="off"></div>
     <p class="msg" id="f-err" role="alert"></p>
@@ -398,7 +400,7 @@ function openForm(existing, asNew){
       <div class="field"><label for="f-loc">Where</label><input type="text" id="f-loc" value="${esc(o.loc)}" placeholder="City, country"></div>
     </div>
     <div class="field"><label for="f-dl">Deadline</label><input type="date" id="f-dl" value="${esc(dl.d)}">
-      ${o._snippet?`<p class="hint">Found in the text: “${esc(o._snippet)}”</p>`+(dl.d&&parseD(dl.d)<today0()?'<p class="msg">This date has already passed. Check the advert.</p>':''):o._read?'<p class="msg">No deadline found. Check the advert and add it here.</p>':''}
+      ${o._snippet?`<p class="hint">Found in the text: “${esc(o._snippet)}”</p>`+(dl.d&&parseD(dl.d)<today0()?'<p class="msg">This date has already passed. Check the advert.</p>':''):o._read&&!o._note?'<p class="msg">No deadline found. Check the advert and add it here.</p>':''}
       <label class="check"><input type="checkbox" id="f-dlest" ${dl.est?'checked':''}><span>This date is an estimate</span></label>
       <label class="check"><input type="checkbox" id="f-rolling" ${o.rolling?'checked':''}><span>Open now, no fixed deadline</span></label></div>
     <div class="field"><label for="f-url">Link</label><input type="url" id="f-url" value="${esc(o.url)}" placeholder="https://…"></div>
@@ -429,6 +431,20 @@ function openForm(existing, asNew){
     if(b.dataset.addline){ const box=$('#'+b.dataset.addline); box.insertAdjacentHTML('beforeend', lineRow(b.dataset.cls,'')); box.lastElementChild.querySelector('input').focus(); }
     if(b.dataset.rdrop!==undefined) b.closest('.rrow').remove();
   });
+  if($('#f-paste')){
+    const use=t=>{
+      const r=readAdvert(t,o.url||''), set=(id,v)=>{ if(v) $(id).value=v; };
+      set('#f-org',r.org); set('#f-role',r.role); set('#f-loc',r.loc); set('#f-dl',r.dateISO); set('#f-type',r.type); $('#f-rtw').value=RTW_DEFAULT[r.type];
+      const box=$('.note'); box.innerHTML='<p></p>';
+      box.firstChild.textContent='Filled in from the text. '+(r.dateISO?'Deadline found in “'+r.snippet+'”. Check it.':'No deadline found, so add it below if there is one.');
+    };
+    $('#f-paste').onclick=async()=>{
+      const t=await clip();
+      if(t.length>80 && !linkIn(t)) use(t);
+      else{ $('#f-pastebox').hidden=false; $('#f-paste').hidden=true; $('#f-text').focus(); }
+    };
+    $('#f-use').onclick=()=>{ const t=$('#f-text').value.trim(); if(t) use(t); else $('#f-text').focus(); };
+  }
   $('#f-cancel').onclick=()=>ov.remove();
   $('#f-save').onclick=()=>{
     const org=$('#f-org').value.trim(), role=$('#f-role').value.trim();
@@ -876,12 +892,36 @@ function initApp(){
     document.addEventListener('visibilitychange', ()=>{ if(!document.hidden && window.Sync) Sync.pull(); });
   }
 
+  /* the "Save to Tracker" bookmark */
+  const app=location.origin+location.pathname, bm=document.getElementById('bookmark');
+  bm.href=bookmarkCode(app);
+  bm.addEventListener('click',e=>{ e.preventDefault(); toast('Drag this button up to your bookmarks bar',4000); });
+  const fromPage=()=>{
+    if(!/^#add=/.test(location.hash)) return;
+    const r=readBookmark(location.hash);
+    try{ history.replaceState(null,'',location.pathname); }catch(e){}
+    if(!r) return;
+    const dup=r.url && state.items.find(o=>o.url && o.url.replace(/\/$/,'')===r.url.replace(/\/$/,''));
+    if(dup){ setView('list'); openDetail(dup.id); toast('Already in your list'); } else openForm(draftFrom(r,r.url), true);
+  };
+  fromPage(); window.addEventListener('hashchange',fromPage);
+
+  /* another tab saved something: take it, so this tab cannot overwrite it */
+  window.addEventListener('storage', async e=>{
+    if(!e.newValue || (e.key!==STORE_KEY && e.key!==ENC_KEY)) return;
+    try{
+      const d=JSON.parse(e.newValue), st=e.key===ENC_KEY?(cryptoKey?await decryptBlob(cryptoKey,d):null):(cryptoKey?null:d);
+      if(st && Array.isArray(st.items)){ state=st; render(); }
+    }catch(err){}
+  });
+
   /* opened from the phone's Share menu */
   const q=new URLSearchParams(location.search), shared=[q.get('url'),q.get('text'),q.get('title')].filter(Boolean);
   if(shared.length){
-    const link=(shared.join(' ').match(/https?:\/\/\S+/)||[])[0];
     try{ history.replaceState(null,'',location.pathname); }catch(e){}
-    openAdd((q.get('text')||'').length>300 ? shared.join('\n') : (link||shared.join('\n')));
+    const all=[...new Set(shared)].join('\n');
+    openAdd(all);
+    if(q.has('share') || linkIn(all) || all.length>200) document.getElementById('a-read').click();   // she already chose to send it here
   }
 
   /* service worker */

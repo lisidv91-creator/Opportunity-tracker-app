@@ -4,16 +4,15 @@ A personal, installable web app (PWA) for tracking aviation jobs, funded PhDs, m
 
 ## Use it
 
-Open the published URL (see below). On your phone, use your browser's **Add to Home Screen** to install it. The bottom menu has three screens: **Home** (greeting, stat tiles, upcoming dates, personal to-do list), **Opportunities** (the full list, filterable by category), and **Calendar** (a month view with your deadlines and key dates marked).
+Open the published URL (see below). On your phone, use your browser's **Add to Home Screen** to install it.
 
-- **+ Add** — create your own opportunity (dates, requirements, link).
-- Tick requirements to fill the progress bar; set a status; write notes.
-- **Edit / Delete** on each card (Delete asks to confirm).
-- **+ From link** (under the sort bar) — three ways to start a card: paste the page's text/HTML, upload a saved page, or paste just the link. The page methods also pull out the deadline (best-effort, labelled "verify") and work offline; a link alone only fills the link and guesses a name.
-- Search, filter by category, and sort by next date, priority or progress.
-- **Sync** (top right) — sign in with your email to keep every device in step.
-- **PIN lock** (bottom) — optional; encrypts your saved data on the device and asks for the PIN on open.
-- **Back up / Restore** (bottom) — a manual JSON copy, handy before big changes.
+- **Home**: the next date on your focus list, what is coming up, and your to-do list.
+- **List**: every opportunity in date order. Yellow dates are your focus list. Tap a row for the details, checklist, status and notes.
+- **Add**: paste a link or the full text of an advert. The app suggests the name, place, type and deadline, and you check them before saving. You can also fill everything in by hand or use a saved web page.
+- **Calendar**: every date, month by month.
+- **Settings**: sync, PIN lock, backup, restore and reset.
+
+A browser cannot open another website's page directly, so links are read through [Jina Reader](https://jina.ai/reader/), an outside service that receives only the link. LinkedIn and Indeed usually block it: paste the advert's text instead, which stays on your device. On Android, an installed copy also appears in the phone's Share menu.
 
 ## 1. Publish it for free (GitHub Pages)
 
@@ -45,16 +44,6 @@ Without this, the app still works — data just stays on each device. To sync ph
 4. **Settings → Authentication → URL Configuration**: add your Pages URL (step 1) to **Redirect URLs** so the sign-in link returns to the app.
 5. Open the app → **Sync** → enter your email → tap the link it sends. Do this once on your phone and once on your PC, both with the same email. Done — they stay in step.
 
-## 3. (Optional) Auto-read page titles for "Add from link"
-
-A page in the browser can't read another website's content (browsers block cross-site reads), so by default **+ From link** fills the link and guesses a name from the URL — you complete the rest. To have it read the real page title/description, deploy the included function to your Supabase project:
-
-1. Install the Supabase CLI and sign in (see supabase.com/docs/guides/cli).
-2. From this folder: `supabase link --project-ref <your-ref>` then `supabase functions deploy fetch-meta`.
-3. Keep JWT verification on (the default) so only you (signed in) can use it.
-
-The function is in `supabase/functions/fetch-meta/`. It reads the page's `<title>` and meta description only; dates and requirements are too site-specific to read reliably, so you still add those yourself.
-
 ## Install on your phone
 
 - iPhone: open the URL in Safari → Share → **Add to Home Screen**.
@@ -66,21 +55,23 @@ The function is in `supabase/functions/fetch-meta/`. It reads the page's `<title
 - **Your data is private per account.** Sync uses Supabase Row Level Security: the policies above mean each signed-in user can read and write only their own row (`auth.uid() = user_id`). No one can read your data with just the public URL or anon key.
 - **Email sign-in, no passwords stored.** Access is a one-time magic link to your email; there is no password for an attacker to guess or leak.
 - **No third-party scripts at runtime.** The Supabase library is self-hosted in `vendor/`, not loaded from a CDN, so a compromised CDN can't inject code.
-- **Content Security Policy.** The page only runs its own scripts and only connects to your Supabase project — this blocks injected/cross-site scripts.
+- **Content Security Policy.** The page only runs its own scripts and only connects to your Supabase project and to Jina Reader (when you add a link) — this blocks injected/cross-site scripts.
 - **Links are sanitised.** Only `http(s)` links are clickable; `javascript:` and similar are stripped. All text you enter is escaped before display.
 - **Served over HTTPS** by GitHub Pages and Supabase.
 
-Limits worth knowing: data on each device is stored unencrypted in the browser, so anyone with your unlocked phone/PC could open the app. If you want a PIN lock on the app itself, that can be added. Keep your repo's Supabase keys as-is (safe to commit); never paste your Supabase *service_role* key anywhere in this project.
+Limits worth knowing: data on each device is stored unencrypted in the browser, so anyone with your unlocked phone/PC could open the app. Turn on the PIN lock in Settings to encrypt it. Keep your repo's Supabase keys as-is (safe to commit); never paste your Supabase *service_role* key anywhere in this project.
 
 ## Files
 
 - `index.html` — the app shell
 - `styles.css` — styling (light + dark)
-- `app.js` — all logic and the seeded opportunity list (24 opportunities)
+- `data.js` — labels and the starting list (24 opportunities)
+- `reader.js` — reads adverts into draft fields
+- `app.js` — screens, saving, PIN and sync
+- `fonts/` — Overpass (SIL Open Font License)
 - `config.js` — your Supabase URL + anon key (empty by default)
 - `sync.js` — cross-device sync
 - `vendor/supabase.js` — the Supabase client library (self-hosted, not from a CDN)
-- `supabase/functions/fetch-meta/` — optional page-title reader for "Add from link"
 - `manifest.webmanifest` — makes it installable
 - `sw.js` — service worker for offline use
 - `icons/` — app icons

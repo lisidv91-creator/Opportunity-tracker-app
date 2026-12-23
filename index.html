@@ -4,82 +4,70 @@
 <meta charset="utf-8">
 <title>Opportunity Tracker</title>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="description" content="Track aviation jobs, funded PhDs, master's programmes and scholarships — home dashboard, deadlines calendar, requirement checklists, notes, offline, with cross-device sync.">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self' https://*.supabase.co wss://*.supabase.co; base-uri 'self'; form-action 'self'; object-src 'none'">
+<meta name="description" content="Track jobs, funded PhDs, master's programmes and scholarships: deadlines, checklists, notes and a calendar, offline and across devices.">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self' https://r.jina.ai https://*.supabase.co wss://*.supabase.co; base-uri 'self'; form-action 'self'; object-src 'none'">
 <meta name="referrer" content="no-referrer">
-<meta name="theme-color" content="#efe9df">
+<meta name="theme-color" content="#eef1f3" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#10171d" media="(prefers-color-scheme: dark)">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/favicon-32.png" sizes="32x32" type="image/png">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="Tracker">
-<link rel="stylesheet" href="styles.css">
+<link rel="preload" href="fonts/overpass-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="styles.css?v=12">
 </head>
 <body>
-<div class="wrap">
-  <header class="top">
-    <div>
-      <h1 id="appTitle">Opportunity Tracker</h1>
-      <p class="sub" id="stats">Loading…</p>
-    </div>
-    <div class="topbtns">
-      <button class="btn sm" id="installBtn" type="button" hidden>Install</button>
-      <button class="btn sm syncbtn" id="syncBtn" type="button">Sync</button>
-    </div>
-  </header>
-
-  <!-- HOME -->
+<main class="wrap">
   <section id="view-home" class="view"></section>
 
-  <!-- OPPORTUNITIES -->
   <section id="view-list" class="view" hidden>
-    <div class="banner">
-      Dates marked <b>~</b> are estimated from last year's cycle — confirm on each official page.
-      Right-to-work: <span class="b ok">NL now</span> Zoekjaar covers it ·
-      <span class="b warn">sponsor</span> needs visa sponsorship ·
-      <span class="b block">no sponsor</span> ruled out without local rights ·
-      <span class="b">host permit</span> arranged by the university.
-    </div>
-    <input id="search" class="search" type="text" placeholder="Search opportunities…" autocomplete="off">
-    <div class="controls" id="filters"></div>
-    <div class="sortbar">
-      <label for="sort">Sort by</label>
-      <select id="sort">
-        <option value="date">Next date</option>
-        <option value="priority">Priority / fit</option>
-        <option value="progress">Progress</option>
+    <h1>Opportunities</h1>
+    <div class="tools">
+      <input id="search" type="search" placeholder="Search" aria-label="Search opportunities" autocomplete="off">
+      <select id="sort" aria-label="Sort by">
+        <option value="date">By date</option>
+        <option value="priority">By fit</option>
+        <option value="progress">By progress</option>
+        <option value="added">Newest first</option>
       </select>
-      <button class="btn sm" id="linkBtn" type="button" style="margin-left:auto">+ From link</button>
     </div>
+    <div class="chips" id="filters"></div>
     <div id="list"></div>
-    <footer>
-      Deadline reminders are sent separately by Claude, not by this app.<br>
-      <button id="exportBtn" type="button">Back up (download)</button> ·
-      <label for="importInput" style="cursor:pointer;text-decoration:underline;color:var(--accent)">Restore backup</label>
-      <input id="importInput" type="file" accept="application/json,.json" hidden> ·
-      <button id="pinBtn" type="button">PIN lock</button> ·
-      <button id="resetBtn" type="button">Reset to defaults</button>
-    </footer>
   </section>
 
-  <!-- CALENDAR -->
-  <section id="view-calendar" class="view" hidden>
-    <div id="cal"></div>
+  <section id="view-calendar" class="view" hidden></section>
+
+  <section id="view-settings" class="view" hidden>
+    <h1>Settings</h1>
+    <div class="rows settings">
+      <div class="set" id="installRow" hidden><span><strong>Install the app</strong><span class="role">Open it from your home screen.</span></span><button class="btn" id="installBtn" type="button">Install</button></div>
+      <div class="set"><span><strong>Sync</strong><span class="role">Same list on your phone and computer.</span></span><button class="btn" id="syncBtn" type="button">Set up</button></div>
+      <div class="set"><span><strong>PIN lock</strong><span class="role">Ask for a PIN and encrypt this device’s data.</span></span><button class="btn" id="pinBtn" type="button">PIN options</button></div>
+      <div class="set"><span><strong>Back up</strong><span class="role">Save a copy of your list as a file.</span></span><button class="btn" id="exportBtn" type="button">Download</button></div>
+      <div class="set"><span><strong>Restore</strong><span class="role">Replace this list with a saved copy.</span></span><label class="btn" for="importInput">Choose file</label><input id="importInput" class="sr" type="file" accept="application/json,.json"></div>
+      <div class="set"><span><strong>Start again</strong><span class="role">Go back to the original list. Your changes are removed.</span></span><button class="btn danger" id="resetBtn" type="button">Reset</button></div>
+    </div>
+    <p class="hint">“Expected” dates are estimates from last year’s call. Check them on the official page. Reminders are sent by Claude, not by this app.</p>
   </section>
-</div>
+</main>
 
-<button class="fab" id="addBtn" type="button">+ Add</button>
+<aside id="detail" class="detail" aria-label="Opportunity details" hidden></aside>
 
-<nav class="tabbar" id="tabbar">
-  <button class="tab on" data-view="home" type="button"><span class="ti">⌂</span><span>Home</span></button>
-  <button class="tab" data-view="list" type="button"><span class="ti">◉</span><span>Opportunities</span></button>
-  <button class="tab" data-view="calendar" type="button"><span class="ti">▦</span><span>Calendar</span></button>
+<nav class="tabbar" id="tabbar" aria-label="Main">
+  <button class="tab" data-view="home" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11l8-7 8 7v9h-5v-6H9v6H4z"/></svg><span>Home</span></button>
+  <button class="tab" data-view="list" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h3M4 12h3M4 18h3M11 6h9M11 12h9M11 18h9"/></svg><span>List</span></button>
+  <button class="tab add" id="addBtn" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg><span>Add</span></button>
+  <button class="tab" data-view="calendar" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16v14H4zM4 10.5h16M8.5 3.5v4M15.5 3.5v4"/></svg><span>Calendar</span></button>
+  <button class="tab" data-view="settings" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h9M19 8h1M4 16h1M11 16h9"/><circle cx="16" cy="8" r="2.5"/><circle cx="8" cy="16" r="2.5"/></svg><span>Settings</span></button>
 </nav>
 
 <script src="vendor/supabase.js"></script>
 <script src="config.js"></script>
-<script src="sync.js"></script>
-<script src="app.js"></script>
+<script src="sync.js?v=12"></script>
+<script src="data.js?v=12"></script>
+<script src="reader.js?v=12"></script>
+<script src="app.js?v=12"></script>
 </body>
 </html>

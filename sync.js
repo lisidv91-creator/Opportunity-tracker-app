@@ -118,14 +118,5 @@
 
   // Read a page's title/description via your own Supabase Edge Function ("fetch-meta").
   // Returns {title, description} or null if the function isn't deployed / you're signed out.
-  async function fetchMeta(url) {
-    if (!client || !session) return null;
-    try {
-      const { data, error } = await client.functions.invoke('fetch-meta', { body: { url } });
-      if (error || !data) return null;
-      return { title: data.title || '', description: data.description || '' };
-    } catch (e) { return null; }
-  }
-
-  window.Sync = { init, pull, schedulePush, signIn, signOut, saveConfig, fetchMeta, status, emailOf: () => session && session.user ? session.user.email : '' };
+  window.Sync = { init, pull, schedulePush, signIn, signOut, saveConfig, status, emailOf: () => session && session.user ? session.user.email : '' };
 })();

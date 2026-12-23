@@ -76,7 +76,7 @@ Limits worth knowing: data on each device is stored unencrypted in the browser, 
 
 - `index.html` — the app shell
 - `styles.css` — styling (light + dark)
-- `app.js` — all logic and the seeded opportunity list (19 opportunities)
+- `app.js` — all logic and the seeded opportunity list (24 opportunities)
 - `config.js` — your Supabase URL + anon key (empty by default)
 - `sync.js` — cross-device sync
 - `vendor/supabase.js` — the Supabase client library (self-hosted, not from a CDN)

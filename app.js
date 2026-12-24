@@ -347,11 +347,11 @@ function openAdd(prefill){
     </div>
     <label class="filelink">Use a saved web page instead<input type="file" id="a-file" accept=".html,.htm,.txt,text/html,text/plain" class="sr"></label>`);
   const $=s=>ov.querySelector(s), box=$('#a-in'), msg=$('#a-msg'), read=$('#a-read');
-  const onlyLink=()=>linkIn(box.value);
+  const onlyLink=()=>{ const l=linkIn(box.value); return l&&cleanLink(l); };
   const hint=()=>{
     const u=onlyLink();
     $('#a-hint').textContent = u
-      ? (/linkedin\.|indeed\.|klm\./i.test(u) ? 'LinkedIn, Indeed and KLM block link readers. You can add the advert’s text on the next screen.'
+      ? (/indeed\.|klm\./i.test(u) ? 'Indeed and KLM do not let other apps read their pages. You can save the link anyway, or add the advert’s text on the next screen.'
         : 'The link is read by Jina Reader, an outside service that sees only this link.')
       : 'The app looks for the name, place, type and deadline. You check them before saving.';
   };
@@ -359,43 +359,47 @@ function openAdd(prefill){
   const next=(res,url)=>{ ov.remove(); openForm(draftFrom(res,url), true); };
   $('#a-paste').onclick=async()=>{ const t=await clip(); if(t){ box.value=t; msg.textContent=''; hint(); $('#a-read').focus(); } else { msg.textContent='Hold your finger on the box and choose Paste.'; box.focus(); } };
   $('#a-cancel').onclick=()=>ov.remove();
-  $('#a-hand').onclick=()=>{ const u=onlyLink(); next(u?{...sharedName(box.value,fromUrl(u)),note:'Only the link was used. Check the name and add the deadline.'}:null, u); };
+  $('#a-hand').onclick=()=>{ const u=onlyLink(); next(u?{...sharedName(box.value,fromUrl(u)),note:'Only the link was used.', again:true}:null, u); };
   $('#a-file').onchange=async e=>{ const f=e.target.files[0]; if(!f) return; try{ next(readAdvert(await f.text(),''),''); }catch(err){ msg.textContent='That file could not be read. Paste the text instead.'; } };
   read.onclick=async()=>{
     const v=box.value.trim(), u=onlyLink();
     if(!v){ msg.textContent='Paste a link or some text first.'; box.focus(); return; }
     if(!u){ next(readAdvert(v,''),''); return; }
-    const dup=state.items.find(o=>o.url && o.url.replace(/\/$/,'')===u.replace(/\/$/,''));
+    const dup=state.items.find(o=>o.url && cleanLink(o.url).replace(/\/$/,'')===u.replace(/\/$/,''));
     if(dup){ ov.remove(); setView('list'); openDetail(dup.id); toast('Already in your list'); return; }
-    read.disabled=true; msg.className='hint'; msg.textContent='Reading the page. This can take up to 25 seconds.';
+    read.disabled=true; msg.className='hint'; msg.textContent='Reading the page. This can take up to 30 seconds.';
     const r=sharedName(v, await readLink(u));
     if(ov.isConnected) next(r,u);
   };
   box.focus();
 }
+function fmtSaved(){ return new Date().toLocaleDateString('en-GB',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}); }
 async function clip(){ try{ return (await navigator.clipboard.readText()).trim(); }catch(e){ return ''; } }
 function draftFrom(r,url){
   r=r||{};
   const u=r.url||url||'';
   return { id:'', name:r.name||'', type:r.type||'job-nl', loc:r.loc||'', rtw:RTW_DEFAULT[r.type||'job-nl'], prio:'md', url:u, rolling:false, focus:false,
     dates:r.dateISO?[{k:'Deadline',d:r.dateISO,est:0}]:[], reqs:[], about:r.about||'', fit:[], eligibility:[], tips:[], status:'Not started', notes:'',
-    _read:!!(r.name||r.dateISO), _snippet:r.snippet||'', _note:r.note||'' };
+    _read:!!(r.name||r.dateISO), _snippet:r.snippet||'', _note:r.note||'', _again:!!r.again, _closed:!!r.closed };
 }
 
 /* ---------- add / edit form ---------- */
 const RTW_DEFAULT={'job-nl':'ok','job-eu':'sponsor','phd':'host','master':'host'};
 function openForm(existing, asNew){
   const o = existing || draftFrom(null,'');
-  const isNew = asNew || !existing, n=splitName(o.name);
+  const isNew = asNew || !existing, n=o.linkOnly?{org:'',role:''}:splitName(o.name);
+  const note=o._note||(o.linkOnly?'You saved only the link.':''), again=o._again||o.linkOnly, blank=!n.org&&!n.role;
+  const help=!note?'':!o.url?'':blank?(isNew?' You can save the link now and complete it later, or fill it in here.':' Fill in the rest when you can.'):' The name comes from the link. Check it and add the deadline.';
   const all=(o.dates||[]).map(d=>({...d})), di=all.findIndex(d=>/deadline/i.test(d.k)&&(!d.d||d.d.length>7));
   const dl=di>=0?all.splice(di,1)[0]:{k:'Deadline',d:'',est:0};
   const opts=(obj,sel)=>Object.entries(obj).map(([k,v])=>`<option value="${k}" ${sel===k?'selected':''}>${v}</option>`).join('');
   const lines=(id,label,arr,cls,btn)=>`<fieldset class="field"><legend>${label}</legend><div id="${id}">${(arr||[]).map(x=>lineRow(cls,x)).join('')}</div><button class="btn small" data-addline="${id}" data-cls="${cls}" type="button">${btn}</button></fieldset>`;
   const ov=sheet(isNew?(o._read?'Check the details':'New opportunity'):'Edit opportunity',`
-    ${o._note?`<div class="note"><p>${esc(o._note)}</p>
+    ${note?`<div class="note"><p>${esc(note+help)}</p>
+      ${again&&o.url?'<button class="btn small" id="f-again" type="button">Read the link again</button>':''}
       <button class="btn small" id="f-paste" type="button">Add the advert’s text</button>
       <div id="f-pastebox" hidden><p class="hint">In the advert, hold your finger on the text, choose Select all, then Copy. Come back and paste it here.</p>
-        <textarea id="f-text" rows="4" aria-label="Text of the advert"></textarea><button class="btn small" id="f-use" type="button">Fill in from this text</button></div></div>`:o._read?'<p class="hint lead">These were read from the advert. Correct anything that looks wrong.</p>':''}
+        <textarea id="f-text" rows="4" aria-label="Text of the advert"></textarea><button class="btn small" id="f-use" type="button">Fill in from this text</button></div></div>`:o._closed?'<div class="note"><p>The site says this vacancy no longer accepts applications.</p></div>':o._read?'<p class="hint lead">These were read from the advert. Correct anything that looks wrong.</p>':''}
     <div class="field"><label for="f-org">Organisation</label><input type="text" id="f-org" value="${esc(n.org)}" placeholder="KLM" autocomplete="off"></div>
     <div class="field"><label for="f-role">Role or programme</label><input type="text" id="f-role" value="${esc(n.role)}" placeholder="Pricing Analyst" autocomplete="off"></div>
     <p class="msg" id="f-err" role="alert"></p>
@@ -436,22 +440,33 @@ function openForm(existing, asNew){
     if(b.dataset.rdrop!==undefined) b.closest('.rrow').remove();
   });
   if($('#f-paste')){
-    const use=t=>{
-      const r=readAdvert(t,o.url||''), set=(id,v)=>{ if(v) $(id).value=v; };
+    const use=(r,from)=>{
+      const set=(id,v)=>{ if(v) $(id).value=v; };
       set('#f-org',r.org); set('#f-role',r.role); set('#f-loc',r.loc); set('#f-dl',r.dateISO); set('#f-type',r.type); $('#f-rtw').value=RTW_DEFAULT[r.type];
       const box=$('.note'); box.innerHTML='<p></p>';
-      box.firstChild.textContent='Filled in from the text. '+(r.dateISO?'Deadline found in “'+r.snippet+'”. Check it.':'No deadline found, so add it below if there is one.');
+      box.firstChild.textContent='Filled in from the '+from+'. '+(r.dateISO?'Deadline found in “'+r.snippet+'”. Check it.':'No deadline found, so add it below if there is one.');
+    };
+    if($('#f-again')) $('#f-again').onclick=async e=>{
+      const b=e.currentTarget, p=$('.note p'); b.disabled=true; p.textContent='Reading the page. This can take up to 30 seconds.';
+      const r=await readLink(cleanLink(o.url));
+      if(!ov.isConnected) return;
+      if(r.note){ b.disabled=false; p.textContent=r.note+' You can still save it like this, or add the advert’s text.'; } else use(r,'link');
     };
     $('#f-paste').onclick=async()=>{
       const t=await clip();
-      if(t.length>80 && !linkIn(t)) use(t);
+      if(t.length>80 && !linkIn(t)) use(readAdvert(t,o.url||''),'text');
       else{ $('#f-pastebox').hidden=false; $('#f-paste').hidden=true; $('#f-text').focus(); }
     };
-    $('#f-use').onclick=()=>{ const t=$('#f-text').value.trim(); if(t) use(t); else $('#f-text').focus(); };
+    $('#f-use').onclick=()=>{ const t=$('#f-text').value.trim(); if(t) use(readAdvert(t,o.url||''),'text'); else $('#f-text').focus(); };
   }
   $('#f-cancel').onclick=()=>ov.remove();
   $('#f-save').onclick=()=>{
-    const org=$('#f-org').value.trim(), role=$('#f-role').value.trim();
+    let org=$('#f-org').value.trim(), role=$('#f-role').value.trim(), linkOnly=false;
+    const link=$('#f-url').value.trim();
+    if(!org&&!role&&/^https?:\/\//i.test(link)){   // a link alone is enough to save
+      const h=(link.match(/^https?:\/\/(?:www\.)?([^\/?#]+)/i)||[])[1]||'link';
+      org=/linkedin|lnkd/.test(h)?'LinkedIn':/indeed/.test(h)?'Indeed':h; role='Vacancy saved '+fmtSaved(); linkOnly=true;
+    }
     if(!org&&!role){ $('#f-err').textContent='Write the organisation or the role so you can find it later.'; $('#f-org').focus(); return; }
     const texts=(id,cls)=>[...ov.querySelectorAll(`#${id} .${cls}`)].map(i=>i.value.trim()).filter(Boolean);
     const dates=[...ov.querySelectorAll('#f-dates .rrow')].map(r=>{
@@ -463,7 +478,7 @@ function openForm(existing, asNew){
     const reqs=texts('f-reqs','r-t');
     const payload={ name:org&&role?org+' — '+role:(org||role), type:$('#f-type').value, loc:$('#f-loc').value.trim(), url:$('#f-url').value.trim(),
       prio:$('#f-prio').value, rtw:$('#f-rtw').value, rolling:$('#f-rolling').checked, focus:$('#f-focus').checked,
-      about:$('#f-about').value.trim(), fit:texts('f-fit','ft-t'), eligibility:texts('f-elig','el-t'), tips:texts('f-tips','tp-t'), dates };
+      about:$('#f-about').value.trim(), fit:texts('f-fit','ft-t'), eligibility:texts('f-elig','el-t'), tips:texts('f-tips','tp-t'), dates, linkOnly };
     let id=o.id;
     if(isNew){
       id=uid();
@@ -478,7 +493,7 @@ function openForm(existing, asNew){
     if(isNew){ showAdded(id); if(ok!==false) toast('Added to your list'); }
     else{ render(); if(ok!==false) toast('Changes saved'); }
   };
-  if(!o._read) $(isNew?'#f-org':'#f-role').focus();
+  if(!o._read && !note) $(isNew?'#f-org':'#f-role').focus();
 }
 // Take her to the new row, whatever filter or screen she was on.
 function showAdded(id){

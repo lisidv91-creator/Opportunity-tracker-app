@@ -1,8 +1,8 @@
 // Service worker: makes the app installable and usable offline.
 // Online it always takes the newest version; offline it uses the saved copy.
-const CACHE = 'opp-tracker-v19';
+const CACHE = 'opp-tracker-v20';
 const SHELL = [
-  './', './index.html', './styles.css?v=19', './data.js?v=19', './reader.js?v=19', './daily.js?v=19', './app.js?v=19', './config.js', './sync.js?v=19',
+  './', './index.html', './styles.css?v=20', './data.js?v=20', './reader.js?v=20', './daily.js?v=20', './app.js?v=20', './config.js', './sync.js?v=20',
   './vendor/supabase.js', './manifest.webmanifest',
   './fonts/overpass-latin-wght-normal.woff2', './fonts/overpass-latin-ext-wght-normal.woff2',
   './img/aircraft.svg', './img/apron.svg',

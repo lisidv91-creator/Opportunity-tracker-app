@@ -28,14 +28,14 @@ function firstDate(s){
   const year=(y,mo,d)=>{ if(y) return +y; const n=new Date(), t=new Date(n.getFullYear(),n.getMonth(),n.getDate()); return new Date(t.getFullYear(),mo-1,d)<t?t.getFullYear()+1:t.getFullYear(); };
   const run=(re,fn)=>{ let m; const r=new RegExp(re,'gi'); while((m=r.exec(s))){ const iso=fn(m); if(iso){ found.push([m.index,iso]); break; } } };
   run('(\\d{4})-(\\d{1,2})-(\\d{1,2})',m=>toISO(+m[1],+m[2],+m[3]));
-  run('(\\d{1,2})[\\/.](\\d{1,2})[\\/.](\\d{4})',m=>toISO(+m[3],+m[2],+m[1])||toISO(+m[3],+m[1],+m[2]));
+  run('(?<![\\d-])(\\d{1,2})[\\/.-](\\d{1,2})[\\/.-](\\d{4})',m=>toISO(+m[3],+m[2],+m[1])||toISO(+m[3],+m[1],+m[2]));
   run('(\\d{1,2})(?:st|nd|rd|th|\\.)?\\s*(?:de\\s+|of\\s+)?'+W+',?\\s*(?:de\\s+|del\\s+)?(\\d{4})?',m=>{ const mo=MONTHS[m[2].toLowerCase()]; return mo?toISO(year(m[3],mo,+m[1]),mo,+m[1]):''; });
   run(W+'\\s+(\\d{1,2})(?!\\d)(?:st|nd|rd|th)?,?\\s*(\\d{4})?',m=>{ const mo=MONTHS[m[1].toLowerCase()]; return mo?toISO(year(m[3],mo,+m[2]),mo,+m[2]):''; });
   found.sort((a,b)=>a[0]-b[0]);
   return found.length?found[0][1]:'';
 }
 function extractDeadline(text){
-  const kw=/(application deadline|deadline|closing date|closes?:|closing on|applications?\s+(?:close|must be (?:received|submitted))|apply (?:by|before|no later than)|no later than|last date|closes on|open until|sluitingsdatum|solliciteer (?:voor|uiterlijk)|reageer voor|uiterlijk|date limite|scadenz\w*|entro il|fecha l[ií]mite|fecha de cierre|plazo|hasta el|bewerbungsschluss|bewerbungsfrist|bis zum)/ig;
+  const kw=/(application deadline|deadline|closing date|closes?:|closing on|applications?\s+(?:close|must be (?:received|submitted))|apply (?:by|before|no later than)|no later than|last date|closes on|open until|sluitingsdatum|solliciteer (?:voor|uiterlijk)|reageer (?:voor|uiterlijk|t\/m)|solliciteer\b[^.!?\n]{0,60}?\b(?:op|t\/m|tot(?: en met)?)\b(?=\s*\d)|uiterlijk|date limite|scadenz\w*|entro il|fecha l[ií]mite|fecha de cierre|plazo|hasta el|bewerbungsschluss|bewerbungsfrist|bis zum)/ig;
   let m;
   while((m=kw.exec(text))){
     // stay inside the same sentence: a later sentence may hold another date (an info session, the start)
@@ -96,13 +96,15 @@ function guessType(title,text,country){
 }
 const ROLE_WORDS=/\b(ph\.?d|doctoral|predoctoral|master|scholarships?|fellow(?:ship)?|trainee(?:ship)?|graduate|intern(?:ship)?|programme|analyst|manager|consultant|coordinator|engineer|developer|designer|officer|specialist|assistant|associate|advisor|adviser|planner|lead|agent|representative|supervisor|administrator|researcher|executive|director|beca|puesto|analista|coordinador\w*|gestor\w*|técnic\w*|medewerker|adviseur|stage)\b/i;
 const NOISE=/^(skip to|home|menu|search|sign in|log ?in|join now|jobs?|careers?|apply( now)?|save|share|back|cookies?|accept|about( us)?|contact|english|nederlands|español|new|promoted|easy apply|see (more|who)|show (more|all))\b.{0,14}$/i;
-const SITES=/^(linkedin|indeed(\.\w+)*|glassdoor|academictransfer|euraxess|jobbnorge(\.no)?|phdfinder|findaphd(\.com)?|academic positions|jobs\.ac\.uk|magnet\.me|werkenbij\w*|vacancies|careers|jobs)$/i;
+const SITES=/^(linkedin(?: jobs)?|indeed(\.\w+)*|glassdoor|academictransfer|euraxess|jobbnorge(\.no)?|phdfinder|findaphd(\.com)?|academic positions|jobs\.ac\.uk|magnet\.me|werkenbij\w*|vacancies|careers|jobs)$/i;
 
 // "Role - Organisation | Site", "Role at Organisation", "Organisation hiring Role in Place"
 function nameParts(raw){
   let s=(raw||'').replace(/\s+/g,' ').replace(/^\(\d+\+?\)\s*/,'').trim(), org='', role='';
   let m=s.match(/^(.+?) (?:is )?hiring (.+?)(?: in (.+?))?(?:\s*\|.*)?$/i);
   if(m) return {org:m[1],role:m[2]};
+  m=s.match(/^(.+?)\s+(?:at|bij|en|bei|chez|presso)\s+(.+?)\s+[—–]\s+(.+?)\s*\|\s*LinkedIn\b.*$/i);
+  if(m) return {org:m[2],role:m[1],place:m[3]};
   let parts=s.split(/\s+[|–—-]\s+|\s*\|\s*/).map(x=>x.trim()).filter(x=>x&&!SITES.test(x));
   if(parts.length>1){
     const r=parts.findIndex(p=>ROLE_WORDS.test(p)); role=parts[r<0?0:r];
@@ -111,7 +113,7 @@ function nameParts(raw){
   if(!org && (m=role.match(/^(.+?)\s+(?:at|@|bij)\s+(.+)$/i))){ role=m[1]; org=m[2]; }
   return {org,role};
 }
-function placeOnly(p){ const f=placeIn(p); return !!f && p.split(/[\s,]+/).length<=3 && !/university|universit|school|institute|airport/i.test(p); }
+function placeOnly(p){ const f=placeIn(p); return !!f && (p.split(/[\s,]+/).length<=3 || /^[^,]+,[^,]+,[^,]+$/.test(p)) && !/university|universit|school|institute|airport/i.test(p); }
 
 // JobPosting data (schema.org) that many job pages publish for search engines
 function readPosting(j){
@@ -171,7 +173,7 @@ function readAdvert(input, url){
     fromLine=top.findIndex(l=>good(l)&&ROLE_WORDS.test(l)&&!/[.!?]$/.test(l)); if(fromLine<0) fromLine=top.findIndex(good);
     title=fromLine>=0?lines[fromLine]:'';
   }
-  let {org,role}=nameParts(title);
+  let {org,role,place}=nameParts(title);
   if(!org) org=labelled(/^(?:company|employer|organi[sz]ation|university|institution|bedrijf|empresa|arbeitgeber)\s*(?::\s*(.*))?$/i);
   if(!org && site && !SITES.test(site)) org=site;
   if(!org && fromLine>=0){ // the employer usually sits right under or above the title
@@ -183,8 +185,8 @@ function readAdvert(input, url){
   if(org && role && org.toLowerCase()===role.toLowerCase()) org='';
   const flat=lines.join('\n'), dl=extractDeadline(flat);
   const stated=labelled(/^(?:location|place of work|where|locatie|standplaats|ubicaci[oó]n|lugar|standort|arbeitsort)\s*(?::\s*(.*))?$/i);
-  const p=(stated&&placeIn(stated))||placeIn(title+' '+org)||placeIn(flat.slice(0,3000));
-  const out={ org, role, url:link, about:about.slice(0,400), loc:p?(p.city?p.city+', ':'')+p.country:(stated||''), type:guessType(title,flat,p&&p.country), dateISO:dl?dl.iso:'', snippet:dl?dl.snippet:'' };
+  const p=(place&&placeIn(place))||(stated&&placeIn(stated))||placeIn(title+' '+org)||placeIn(flat.slice(0,3000));
+  const out={ org, role, url:link, about:about.slice(0,400), loc:place&&p?[...new Set([place.split(',')[0].trim(),p.country])].join(', '):p?(p.city?p.city+', ':'')+p.country:(stated||''), type:guessType(title,flat,p&&p.country), dateISO:dl?dl.iso:'', snippet:dl?dl.snippet:'' };
   return withPosting(out, post);
 }
 function withPosting(r, post){
@@ -199,34 +201,52 @@ function withPosting(r, post){
 
 /* A browser cannot open another site's page directly, so a public reader does it. It receives only the link.
    Always gives back a draft. If the site cannot be read, the draft comes from the address and `note` says why. */
+function cleanLink(url){
+  let u; try{ u=new URL(url); }catch(e){ return url; }
+  if(/(^|\.)linkedin\.com$/.test(u.hostname)){
+    const id=u.searchParams.get('currentJobId')||(u.pathname.match(/\/jobs\/view\/(?:.*?-)?(\d{6,})\/?$/)||[])[1];
+    if(id) return 'https://www.linkedin.com/jobs/view/'+id+'/';
+  }
+  [...u.searchParams.keys()].forEach(k=>{ if(/^(utm_\w+|trk|trackingId|refId|fbclid|gclid|mc_\w+)$/i.test(k)) u.searchParams.delete(k); });
+  return u.href;
+}
 async function readLink(url){
-  const base=fromUrl(url), ctl=new AbortController(), timer=setTimeout(()=>ctl.abort(),25000);
+  const base=fromUrl(url), ctl=new AbortController(), timer=setTimeout(()=>ctl.abort(),30000);
   const get=async(h,again)=>{
     const r=await fetch('https://r.jina.ai/'+url,{signal:ctl.signal,credentials:'omit',referrerPolicy:'no-referrer',headers:h}).catch(e=>{ if(again||ctl.signal.aborted) throw e; return null; });
     if(r&&r.ok) return r.text();
     if(!again && (!r || r.status===429 || r.status>=500)){ await new Promise(k=>setTimeout(k,2500)); return get(h,true); }   // busy: try once more
     throw new Error('HTTP '+(r?r.status:0));
   };
-  const fail=note=>({...base, note:base.role||/closed/.test(note)?note:'This site does not let the app read it. Write the name below, or add the advert’s text.'});
+  const cant='This site did not let the app read it.';
+  const fail=(note,again)=>({...base, note, again:again!==false});
+  const read=async h=>{   // the site itself may be busy for a moment: wait and ask once more
+    let t=await get(h||{});
+    if(/^Warning: Target URL returned error (?:429|5\d\d)/m.test(t)){ await new Promise(k=>setTimeout(k,3000)); t=await get({...h,'X-No-Cache':'true'}).catch(()=>t); }
+    return t;
+  };
   try{
-    // the second copy keeps the fact tables, where deadlines usually are
-    const [a,b]=await Promise.allSettled([get({}), get({'X-Return-Format':'text'})]);
-    if(a.status!=='fulfilled') return fail('This site does not let the app read it, so only the link was used. Check the name and add the deadline.');
-    const t=a.value, code=(t.match(/^Warning: Target URL returned error (\d+)/m)||[])[1];
-    if(code==='404'||code==='410') return fail('The site says this page no longer exists. The vacancy may have closed.');
-    if(code || t.length<200 || /^Title:\s*(just a moment|attention required|access (?:denied|restricted)|sign (?:in|up)|log ?in|security check|are you a robot|vérification)/im.test(t))
-      return fail('This site does not let the app read it, so only the link was used. Check the name and add the deadline.');
+    let t=await read();
+    const code=(t.match(/^Warning: Target URL returned error (\d+)/m)||[])[1];
+    if(code==='404'||code==='410') return fail('The site says this page no longer exists. The vacancy may have closed.',false);
+    if(code || t.length<200 || /^Title:\s*(just a moment|attention required|access (?:denied|restricted)|sign (?:in|up)|log ?in|linkedin(?: login.*)?$|security check|are you a robot|vérification)/im.test(t)) return fail(cant);
     const fin=(t.match(/^Final URL:\s*(\S+)/m)||[])[1];
-    if(fin){ try{ if(new URL(fin).pathname.length<new URL(url).pathname.length*0.6) return fail('The link now leads to a general page. The vacancy may have closed.'); }catch(e){} }
+    if(fin){
+      if(/linkedin\.com\/jobs\/view\//.test(fin)) url=cleanLink(fin);
+      else{ try{ if(new URL(fin).pathname.length<new URL(url).pathname.length*0.6) return fail('The link now leads to a general page. The vacancy may have closed.',false); }catch(e){} }
+    }
+    if(/linkedin\./.test(url)) t=t.split(/^## (?:Similar jobs|People also viewed)\s*$/m)[0];   // other vacancies are listed below this one
     const r=readAdvert(t,url);
-    if(b.status==='fulfilled'){
-      const lines=b.value.split(/\n+/).map(l=>l.replace(/\s+/g,' ').trim()).filter(Boolean).join('\n');
-      if(!r.dateISO){ const d=extractDeadline(lines); if(d){ r.dateISO=d.iso; r.snippet=d.snippet; } }
+    if(!r.dateISO && !/linkedin\./.test(url)){   // a plainer copy keeps the fact tables, where deadlines usually are
+      const b=await read({'X-Return-Format':'text'}).catch(()=>'');
+      const d=extractDeadline(b.split(/\n+/).map(l=>l.replace(/\s+/g,' ').trim()).filter(Boolean).join('\n'));
+      if(d){ r.dateISO=d.iso; r.snippet=d.snippet; }
     }
     r.org=r.org||base.org||''; r.role=r.role||base.role||''; r.loc=r.loc||base.loc||'';
+    if(/no longer accepting applications|this job has expired|vacature is (?:gesloten|verlopen)/i.test(t)) r.closed=true;
     return withPosting(r,null);
   }catch(e){
-    return fail(navigator.onLine===false?'You are offline, so only the link was used. Add the rest now or later.':'The page could not be read, so only the link was used. Check the name and add the deadline.');
+    return fail(navigator.onLine===false?'You are offline.':ctl.signal.aborted?'The page took too long to answer.':'The link reader is busy right now.');
   }finally{ clearTimeout(timer); }
 }
 
@@ -243,7 +263,6 @@ function sharedName(t, r){
   if(m){ r.org=r.org||m[1].trim().replace(/^(?:empleo|trabajo|job|work)\s+(?:en|at)\s+/i,''); r.role=r.role||m[2].trim(); }
   else if(v.length>=5 && v.length<=140 && !r.role){ const n=nameParts(v); r.role=n.role; r.org=r.org||n.org; }
   if(r.role && r.type==='job-nl'){ const p=placeIn(r.role); r.type=guessType(r.role,'',p&&p.country); }
-  if(r.note && r.role) r.note=r.note.replace('Write the name below, or add the advert’s text.','Check the name and add the deadline.');
   return withPosting(r,null);
 }
 

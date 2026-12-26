@@ -66,7 +66,7 @@ Limits worth knowing: data on each device is stored unencrypted in the browser, 
 
 - `index.html` — the app shell
 - `styles.css` — styling (light + dark)
-- `data.js` — labels and the starting list (24 opportunities)
+- `data.js` — labels and the starting list (33 opportunities)
 - `daily.js` — the daily plan
 - `img/`, `make_art.py` — the apron artwork and the script that draws it
 - `reader.js` — reads adverts into draft fields

@@ -7,11 +7,11 @@ const TYPES = {
   'master': 'Master’s and scholarships'
 };
 const TYPE_ORDER = ['phd', 'master', 'job-nl', 'job-eu'];
-const RTW = { ok: 'You can work there now', sponsor: 'Needs visa sponsorship', block: 'No visa sponsorship offered', host: 'The university handles the permit' };
+const RTW = { ok: 'You can work there now', sponsor: 'Needs visa sponsorship', block: 'No visa sponsorship offered', host: 'The university handles the permit', self: 'You apply for the permit yourself' };
 const PRIO = { hi: 'Strong fit', md: 'Possible fit', lo: 'Weak fit' };
 const STATUSES = ['Not started', 'Preparing', 'Applied', 'Interview', 'Offer', 'Rejected', 'Watching'];
 
-/* ---- Seed: your 24 opportunities (used only the first time) ---- */
+/* ---- Seed: the starting list (used only the first time; newer entries carry since:N) ---- */
 const SEED = [
   {id:'transavia',name:'Transavia — Data Analyst, Commercial Insights',type:'job-nl',loc:'Schiphol',rtw:'ok',prio:'hi',url:'https://transavia.recruitee.com/',rolling:true,
    dates:[{k:'Open now (verify live)',d:null}],
@@ -85,7 +85,35 @@ const SEED = [
    reqs:['Project description (max 2,000 words) + 100-word abstract','Cover letter (max 250 words)','Cooperation document (max 150 words)','CV (max 2 pages)','Diplomas and transcripts','Weighted GPA calculation','Written work sample (your dissertation)','2 recommendation letters or referees','English evidence']},
   {id:'nlsponsor',since:2,focus:true,name:'Netherlands — job with an IND-recognised sponsor (active search)',type:'job-nl',loc:'Netherlands',rtw:'ok',prio:'hi',url:'https://ind.nl/en/news/fees-and-required-amounts-for-2027-known',
    dates:[{k:'Search in progress — no verified vacancy yet',d:null}],
-   reqs:['Shortlist employers that are IND-recognised sponsors','Check the salary meets the reduced criterion','Tailored CV per role','Ask about sponsorship before the first interview']}
+   reqs:['Shortlist employers that are IND-recognised sponsors','Check the salary meets the reduced criterion','Tailored CV per role','Ask about sponsorship before the first interview']},
+  /* added 26 Dec 2026 */
+  {id:'sbsmkt',since:3,focus:true,name:'Stockholm Business School — PhD in Marketing',type:'phd',loc:'Stockholm, Sweden',rtw:'host',prio:'hi',url:'https://su.varbi.com/what:job/jobID:997322/where:4',
+   dates:[{k:'Deadline',d:'2027-02-01'},{k:'Starts',d:'2027-09-01'}],
+   reqs:['FIRST: email Sara Jonsson — do your credits count as 90 in business administration?','Personal letter','CV','Attachments listed in the application form','Diplomas and transcripts','Dissertation file ready to upload']},
+  {id:'in2tic',since:3,focus:true,name:'UOC Barcelona — IN2TIC PhD contracts',type:'phd',loc:'Barcelona, Spain',rtw:'host',prio:'hi',url:'https://www.uoc.edu/en/research/researcher/grants/in2tic',
+   dates:[{k:'Deadline',d:'2027-01-31'},{k:'Starts',d:'2027-10-01'}],
+   reqs:['FIRST: email in2tic@uoc.edu — do your two degrees add up to 300 ECTS?','Choose the doctoral programme and research line','Research proposal on their template','Motivation letter','CV','Diplomas and transcripts','English B2 proof or exemption','Ethics self-assessment']},
+  {id:'sse',since:3,name:'Stockholm School of Economics — PhD Business Administration',type:'phd',loc:'Stockholm, Sweden',rtw:'host',prio:'md',url:'https://www.hhs.se/education/phd/business-administration/ba-application/',
+   dates:[{k:'Deadline',d:'2027-01-15'},{k:'~Starts',d:'2027-08',est:1}],
+   reqs:['FIRST: check your credits — 90 ECTS in business administration, with a 15 ECTS thesis','Choose the department and topic','Read the full document list on the application page','CV','Diplomas and transcripts']},
+  {id:'sbsmgmt',since:3,name:'Stockholm Business School — PhD in Management and Organization',type:'phd',loc:'Stockholm, Sweden',rtw:'host',prio:'md',url:'https://su.varbi.com/en/what:job/jobID:997279/',
+   dates:[{k:'Deadline',d:'2027-02-01'},{k:'Starts',d:'2027-09-01'}],
+   reqs:['Same credit question as the Marketing post — one answer covers both','Personal letter','CV','Attachments listed in the application form','Diplomas and transcripts']},
+  {id:'lundmedia',since:3,name:'Lund University — PhD Media and Communication Studies',type:'phd',loc:'Lund, Sweden',rtw:'host',prio:'md',url:'https://lu.varbi.com/en/what:job/jobID:995305/',
+   dates:[{k:'Deadline',d:'2027-02-28'},{k:'Starts',d:'2027-08-30'}],
+   reqs:['FIRST: email Cecilia Cassinger — do you have 30 master’s-level credits in communication, or equivalent?','Research proposal (max 5 pages, references included)','Personal statement','CV with certified copies of degree certificates and transcripts','Your dissertation','Contact details for two referees']},
+  {id:'seville',since:3,name:'University of Seville — PhD admission, second round (no funding)',type:'phd',loc:'Seville, Spain',rtw:'self',prio:'md',url:'https://cat.us.es/acceso-y-admision/admision-preinscripcion/admision-en-doctorado',
+   dates:[{k:'Applications open',d:'2027-02-08'},{k:'Deadline',d:'2027-02-22'},{k:'Final results',d:'2027-04-19'},{k:'Enrolment closes',d:'2027-05-06'}],
+   reqs:['Check which programmes still have places','Find a supervisor','Ask if a UK master’s needs prior authorisation (form A03)','Legalised documents and official translations','Diplomas and transcripts','Proof of funds for the residence permit']},
+  {id:'lorca',since:3,name:'AUIP Federico García Lorca — master’s scholarship, Andalusia',type:'master',loc:'Andalusia, Spain',rtw:'self',prio:'lo',url:'https://auip.org/es/becas-federico-garcia-lorca',
+   dates:[{k:'~Opens',d:'2027-03-27',est:1},{k:'~Deadline',d:'2027-04-08',est:1}],
+   reqs:['Wait for the 2027-28 call to be published','Transcript showing the average and the grading scale','Reference letter from a senior academic at your home university, less than 60 days old','Signed motivation letter','Degree certificate','ID or passport']},
+  {id:'cargolux',since:3,name:'Cargolux — Agent Landing & Overflight Permits',type:'job-eu',loc:'Luxembourg',rtw:'sponsor',prio:'md',url:'https://en.moovijob.com/job-offers/cargolux-airlines-international-sa/agent-landing-overflight-permits',rolling:true,
+   dates:[{k:'Open, no closing date shown',d:null}],
+   reqs:['Ask Cargolux if they sponsor a work permit','CV focused on airport operations','Cover letter','Be ready for shifts between 06:00 and 23:00']},
+  {id:'airservices',since:3,name:'Airservices Australia — Experienced Air Traffic Controller',type:'job-eu',loc:'Melbourne / Brisbane / Perth / Sydney',rtw:'sponsor',prio:'md',url:'https://careers.airservicesaustralia.com/en/job/501365/experienced-atc-international-applicants',
+   dates:[{k:'Deadline',d:'2027-01-29'}],
+   reqs:['FIRST: email asainternational@airservicesaustralia.com about English level 6','English test at level 6','Proof of controller work in the last six months','Proof of five years as a civilian controller','Certified licence, rating and qualifications','Referees','CV and cover letter']}
 ];
 
 
@@ -164,7 +192,43 @@ const SEED_DETAILS={
   nlsponsor:{about:'The parallel route: a Dutch job that leads to a highly skilled migrant permit. From 1 January 2027 the reduced salary criterion is €3,241 gross a month, excluding holiday pay.',
     fit:['Operations, coordination and analyst roles in aviation or logistics','Roles that need Spanish and English'],
     eligibility:['The employer must be an IND-recognised sponsor','The reduced criterion applies when the permit is requested during the orientation year'],
-    tips:['Skip roles that need a VGB security clearance','Add each real vacancy with the Add button']}
+    tips:['Skip roles that need a VGB security clearance','Add each real vacancy with the Add button']},
+  sbsmkt:{about:'One salaried, full-time PhD position in business administration with a marketing focus, for up to four years. Up to 20% of the time can be teaching or administration.',
+    fit:['The group works on critical marketing and consumer culture, with ethics and power as recurring themes — a natural home for the greenwashing dissertation','Weak point: a single position, so expect strong competition'],
+    eligibility:['90 credits in business administration, including a thesis of at least 15 — the main hurdle','A completed master’s-level degree, or 240 credits with 60 at that level','You must meet this by the closing date'],
+    tips:['Contacts: Sara Jonsson (doctoral studies), sara.jonsson@sbs.su.se; Jacob Östberg (marketing), jacob.ostberg@sbs.su.se','The credit answer also decides the Management post and, probably, the Stockholm School of Economics']},
+  in2tic:{about:'12 three-year PhD contracts in this call, at €29,934 gross a year, across six doctoral programmes. Co-funded by the EU.',
+    fit:['Communication and society programmes can host a project on how people judge digital sustainability claims','Weak point: about two contracts per programme'],
+    eligibility:['Bachelor’s plus master’s of at least 300 ECTS in total','English B2 or higher','Not more than 12 months living or working in Spain in the last three years','No doctorate yet'],
+    tips:['Give the proposal a digital angle: technology and society is the thread of the programme','This is not the online PhD, which has its own call closing the same day','Read the guide for applicants before writing; it sets the page limits']},
+  sse:{about:'Fully funded PhD at a private business school: a scholarship, not a salary, and no tuition fees. Eight places in business administration, according to a scholarship site.',
+    fit:['The House of Innovation lists innovation within planetary boundaries and sustainable supply chains','Weak point: same credit hurdle as Stockholm Business School, and an earlier deadline'],
+    eligibility:['90 ECTS in business administration, including a thesis of at least 15 ECTS','A university degree and at least one year of master’s-level study'],
+    tips:['Closes at 23:59 CET on 15 January; late applications are not accepted','Do not confuse it with Stockholm Business School, which is part of Stockholm University']},
+  sbsmgmt:{about:'One salaried, full-time PhD position for up to four years in the Management and Organization section.',
+    fit:['Topics include organisational ethics, leadership and AI, and work under globalisation — your operations management experience is relevant','Weak point: further from the dissertation than the Marketing post'],
+    eligibility:['90 credits in business administration or equivalent, including independent work of at least 15','A master’s-level degree, or 240 credits with 60 at that level'],
+    tips:['Contact: Torkild Thanem, torkild.thanem@sbs.su.se','Most of the Marketing application can be reused']},
+  lundmedia:{about:'One salaried, full-time PhD position for four years, extendable to five with up to 20% departmental work. Reference PA2026/3489.',
+    fit:['Greenwashing works as a strategic-communication project','Your language and translation background is relevant'],
+    eligibility:['30 master’s-level credits in media and communication, or equivalent such as strategic communication — the main hurdle','An independent research project of at least 15 master’s-level credits'],
+    tips:['Contact: Cecilia Cassinger, cecilia.cassinger@iko.lu.se','Latest deadline of the Swedish group, so do the Stockholm ones first']},
+  seville:{about:'Admission to a PhD without a salary or scholarship. The second round opens only for programmes that still have places.',
+    fit:['A fallback if the funded positions fail','Weak point: you must show your own funds'],
+    eligibility:['Degrees from outside the European Higher Education Area need prior authorisation and accreditation certificates','Foreign documents must be legalised and officially translated'],
+    tips:['Since August 2026 Spain gives PhD students a research residence permit instead of a student stay','Contact: admisiondoctorado_icc@us.es','Provisional results on 12 March, with corrections until 22 March']},
+  lorca:{about:'Scholarship for a master’s at a public university in Andalusia. The 2026 call covered up to 60 credits of tuition, plus lodging and meals depending on the university. The 2027-28 call is not published yet.',
+    fit:['Your average is well above the 7.5 minimum of the 2026 call','Weak point: a second master’s, when the one you have can already open a PhD'],
+    eligibility:['Rules below are from the 2026 call; check the new one','Average between 7.5 and 10 after conversion','Legal residence outside Spain','No earlier scholarship for postgraduate study at a public Andalusian university'],
+    tips:['Dates are estimates: the 2026 call ran from 27 March to 8 April','Contact your home university early, but ask for the letter close to the date']},
+  cargolux:{about:'Permanent, full-time role at the airline’s headquarters, on rotating shifts. Posted 13 December 2026.',
+    fit:['Your airport operations and load-control experience meets the five years they ask for','Weak point: sponsorship is not mentioned anywhere'],
+    eligibility:['At least five years in aviation operations, flight support or permits','Secondary education diploma or higher','Excellent English; other languages are an advantage'],
+    tips:['The form asks if you hold a Luxembourg work permit — settle that question first','AIMS or LIDO flight-planning experience is an advantage']},
+  airservices:{about:'For qualified air traffic controllers only. Work visa (subclass 482), a relocation package and a possible path to permanent residence. Training takes one to three months.',
+    fit:['One of the few openings found that states sponsorship in the advert'],
+    eligibility:['At least five years of civilian operational experience','Controller work within the last six months','Current rating and endorsement','English at level 6 — a level 5 falls short','CASA Class 3 medical, or willing to obtain it'],
+    tips:['Do not send a second application within 12 months, so get the first one right','Ask about the English level before booking a test']}
 };
 
 /* Focus list + fit notes for two opportunities that were already in the app. */
@@ -174,18 +238,20 @@ const SEED_PATCH={
   mfleet:{focus:true,loc:['Pau / Navarra / Porto','France, Spain, Portugal, Germany, Croatia'],prio:['md','hi'],
     fit:['Transport, logistics and sustainability: your airport operations plus your MSc','Weak point: a second master’s, and only worth accepting with the scholarship']}
 };
-const SEED_V=2;
+const SEED_V=3;
 /* Deliver newer seed content to saved data exactly once. Keeps edits, ticks and deletions. */
 function migrateSeed(st){
-  if(!st || !Array.isArray(st.items) || (st.seedV||1)>=SEED_V) return false;
-  for(const o of st.items){
+  if(!st || !Array.isArray(st.items)) return false;
+  const from=st.seedV||1;
+  if(from>=SEED_V) return false;
+  if(from<2) for(const o of st.items){
     const p=SEED_PATCH[o.id]; if(!p) continue;
     o.focus=true;
     if(!(o.fit&&o.fit.length)) o.fit=p.fit.slice();
     if(o.loc===p.loc[0]) o.loc=p.loc[1];
     if(o.prio===p.prio[0]) o.prio=p.prio[1];
   }
-  const fresh=new Set(SEED.filter(x=>x.since===2).map(x=>x.id));
+  const fresh=new Set(SEED.filter(x=>x.since>from).map(x=>x.id));   // only what this device has not had yet
   const urls=new Set(st.items.map(x=>x.url).filter(Boolean));
   for(const it of seedItems()){
     if(fresh.has(it.id) && !st.items.some(x=>x.id===it.id) && !urls.has(it.url)) st.items.push(it);
